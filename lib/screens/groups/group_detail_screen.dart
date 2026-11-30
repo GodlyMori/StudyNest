@@ -377,6 +377,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   elevation: 0,
+                  minimumSize: Size.zero,
                 ),
                 child: const Text(
                   'Take Challenge',

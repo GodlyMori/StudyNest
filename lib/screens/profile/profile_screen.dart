@@ -491,43 +491,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.bolt,
-                        color: AppColors.warning,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '$streak-day streak',
-                        key: const Key('streak_count_text'),
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: context.textColor,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.bolt,
+                          color: AppColors.warning,
+                          size: 18,
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    freezes > 0
-                        ? '$freezes freeze available this week'
-                        : 'Streak freeze used this week (0 remaining)',
-                    key: const Key('streak_freeze_remaining_text'),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
+                        const SizedBox(width: 4),
+                        Text(
+                          '$streak-day streak',
+                          key: const Key('streak_count_text'),
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: context.textColor,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    Text(
+                      freezes > 0
+                          ? '$freezes freeze available this week'
+                          : 'Streak freeze used this week (0 remaining)',
+                      key: const Key('streak_freeze_remaining_text'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
 
-              if (canFreeze)
+              if (canFreeze) ...[
+                const SizedBox(width: 8),
                 ElevatedButton(
                   key: const Key('use_streak_freeze_button'),
                   style: ElevatedButton.styleFrom(
@@ -538,6 +541,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     elevation: 0,
+                    minimumSize: Size.zero,
                   ),
                   onPressed: () async {
                     final success = await StreakService.spendStreakFreeze();
@@ -553,6 +557,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                 ),
+              ],
             ],
           ),
         ],

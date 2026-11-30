@@ -353,6 +353,7 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
                                                 borderRadius: BorderRadius.circular(12),
                                               ),
                                               elevation: 0,
+                                              minimumSize: Size.zero,
                                               padding: const EdgeInsets.symmetric(
                                                 horizontal: 16,
                                                 vertical: 8,
