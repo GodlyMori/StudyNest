@@ -400,7 +400,11 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (context) => const MaterialsScreen(),
+                              builder: (context) => MaterialsScreen(
+                                recommendations: _recommendations.isNotEmpty
+                                    ? _recommendations
+                                    : null,
+                              ),
                             ),
                           );
                         },

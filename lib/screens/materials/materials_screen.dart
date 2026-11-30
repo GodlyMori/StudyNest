@@ -4,12 +4,18 @@ import '../../constants/app_assets.dart';
 import '../../data/study_materials.dart';
 import '../../models/study_material.dart';
 import '../../services/material_download_service.dart';
+import '../../services/recommendation_engine.dart';
 import '../../widgets/empty_state_view.dart';
 import '../owl_chat/owl_chat_screen.dart';
 import 'material_detail_screen.dart';
 
 class MaterialsScreen extends StatefulWidget {
-  const MaterialsScreen({super.key});
+  final List<RecommendationItem>? recommendations;
+
+  const MaterialsScreen({
+    super.key,
+    this.recommendations,
+  });
 
   @override
   State<MaterialsScreen> createState() => _MaterialsScreenState();
@@ -22,13 +28,125 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
   String _searchQuery = '';
   Set<String> _downloadedIds = {};
   bool _isLoading = true;
+  late bool _isFocusedOnRecommendations;
+  late List<StudyMaterial> _recommendedMaterials;
 
   final List<StudyMaterial> _materials = StudyMaterialBank.getMaterials();
 
   @override
   void initState() {
     super.initState();
+    _recommendedMaterials = _computeRecommendedMaterials(
+      _materials,
+      widget.recommendations,
+    );
+    _isFocusedOnRecommendations = widget.recommendations != null &&
+        widget.recommendations!.isNotEmpty;
     _loadDownloadedStatus();
+  }
+
+  /// Maps a recommendation subject to the corresponding Materials category.
+  static String categoryForSubject(String subject) {
+    switch (subject.toLowerCase()) {
+      case 'calculus':
+      case 'maths':
+      case 'mathematics':
+        return 'Maths';
+      case 'biology':
+      case 'physics':
+      case 'science':
+        return 'Science';
+      case 'history':
+        return 'History';
+      default:
+        return subject;
+    }
+  }
+
+  /// Checks if a study material matches a recommended topic.
+  static bool _matchesTopic(StudyMaterial material, String topic) {
+    final tLower = topic.toLowerCase().trim();
+    final mTitleLower = material.title.toLowerCase();
+    final mContentLower = material.content.toLowerCase();
+    final mMetaLower = material.meta.toLowerCase();
+
+    // Direct substring match
+    if (mTitleLower.contains(tLower) ||
+        mContentLower.contains(tLower) ||
+        mMetaLower.contains(tLower)) {
+      return true;
+    }
+
+    // Stem match (e.g. 'Integrals' -> 'integral')
+    if (tLower.endsWith('s') && tLower.length > 3) {
+      final stem = tLower.substring(0, tLower.length - 1);
+      if (mTitleLower.contains(stem) || mContentLower.contains(stem)) {
+        return true;
+      }
+    }
+
+    // Synonym match (e.g. 'World War II' -> 'ww2')
+    if (tLower.contains('world war') || tLower.contains('ww2') || tLower.contains('wwii')) {
+      if (mTitleLower.contains('ww2') ||
+          mTitleLower.contains('wwii') ||
+          mTitleLower.contains('world war') ||
+          mContentLower.contains('1939') ||
+          mContentLower.contains('world war')) {
+        return true;
+      }
+    }
+
+    // Keyword match
+    final words = tLower.split(RegExp(r'\s+')).where((w) => w.length >= 4);
+    for (final word in words) {
+      if (mTitleLower.contains(word) || mContentLower.contains(word)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /// Computes the focused materials list in recommendation rank order.
+  static List<StudyMaterial> _computeRecommendedMaterials(
+    List<StudyMaterial> allMaterials,
+    List<RecommendationItem>? recommendations,
+  ) {
+    if (recommendations == null || recommendations.isEmpty) {
+      return List<StudyMaterial>.from(allMaterials);
+    }
+
+    final result = <StudyMaterial>[];
+    final seenIds = <String>{};
+
+    for (final rec in recommendations) {
+      final targetCategory = categoryForSubject(rec.subject);
+      final categoryMaterials = allMaterials
+          .where((m) => m.category.toLowerCase() == targetCategory.toLowerCase())
+          .toList();
+
+      // Prefer materials matching the specific recommended topic
+      final topicMatches = categoryMaterials
+          .where((m) => _matchesTopic(m, rec.topic))
+          .toList();
+
+      if (topicMatches.isNotEmpty) {
+        for (final m in topicMatches) {
+          if (seenIds.add(m.id)) {
+            result.add(m);
+          }
+        }
+      } else {
+        // Handle gaps honestly: show that subject's other materials instead
+        for (final m in categoryMaterials) {
+          if (seenIds.add(m.id)) {
+            result.add(m);
+          }
+        }
+      }
+    }
+
+    return result;
   }
 
   @override
@@ -100,10 +218,89 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
         m.content.toLowerCase().contains(q);
   }
 
+  Widget _buildFocusedPlanBanner(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: context.isDark ? AppColors.surfaceDark : const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: context.isDark ? AppColors.accent.withOpacity(0.3) : const Color(0xFFBFDBFE),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              color: AppColors.accent.withOpacity(0.2),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.auto_awesome,
+              size: 18,
+              color: AppColors.accent,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Showing materials for your weakest topics',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: context.textColor,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  'Ranked by your latest quiz recommendations',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            key: const Key('show_all_materials_button'),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              foregroundColor: AppColors.accent,
+            ),
+            onPressed: () {
+              setState(() {
+                _isFocusedOnRecommendations = false;
+              });
+            },
+            child: const Text(
+              'Show all',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final baseMaterials =
+        _isFocusedOnRecommendations ? _recommendedMaterials : _materials;
     final selectedCategory = _categories[_selectedCategoryIndex];
-    final filteredMaterials = _materials.where((m) {
+    final filteredMaterials = baseMaterials.where((m) {
       final matchesCategory = _selectedCategoryIndex == 0 ||
           m.category == selectedCategory;
       final matchesSearch = _matchesQuery(m, _searchQuery);
@@ -122,13 +319,30 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Study Materials',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: context.textColor,
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (Navigator.canPop(context)) ...[
+                        Semantics(
+                          button: true,
+                          label: 'Back',
+                          child: IconButton(
+                            tooltip: 'Back',
+                            icon: Icon(Icons.arrow_back, color: context.textColor),
+                            onPressed: () => Navigator.pop(context),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      Text(
+                        'Study Materials',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: context.textColor,
+                        ),
+                      ),
+                    ],
                   ),
                   Semantics(
                     button: true,
@@ -159,6 +373,9 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
               ),
 
               const SizedBox(height: 16),
+
+              // Focused Recommendation Plan Banner
+              if (_isFocusedOnRecommendations) _buildFocusedPlanBanner(context),
 
               // Working Search Bar
               Container(
@@ -286,27 +503,45 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
                   ),
                 )
               else if (filteredMaterials.isEmpty)
-                EmptyStateView(
-                  icon: selectedCategory == 'Downloaded'
-                      ? Icons.download_done_outlined
-                      : Icons.search_off_rounded,
-                  title: selectedCategory == 'Downloaded'
-                      ? 'No downloaded materials'
-                      : 'No materials match your search',
-                  message: selectedCategory == 'Downloaded'
-                      ? 'Download materials to study offline without an internet connection.'
-                      : 'Try adjusting your search query or switching categories.',
-                  actionLabel: selectedCategory == 'Downloaded'
-                      ? 'Browse Materials'
-                      : 'Clear search',
-                  onAction: () {
-                    if (selectedCategory == 'Downloaded') {
-                      setState(() => _selectedCategoryIndex = 0);
-                    } else {
-                      _clearSearch();
-                    }
-                  },
-                )
+                if (_isFocusedOnRecommendations && _recommendedMaterials.isEmpty)
+                  EmptyStateView(
+                    icon: Icons.quiz_outlined,
+                    title: 'No study materials for ${widget.recommendations?.first.topic ?? "this topic"}',
+                    message:
+                        'Study materials for ${widget.recommendations?.first.topic ?? "this topic"} (${widget.recommendations?.first.subject ?? ""}) are coming soon. Practice questions are available in the quiz bank.',
+                    actionLabel: 'Retake Quiz in Hub',
+                    onAction: () {
+                      if (Navigator.canPop(context)) {
+                        Navigator.pop(context);
+                      } else {
+                        setState(() => _isFocusedOnRecommendations = false);
+                      }
+                    },
+                  )
+                else
+                  EmptyStateView(
+                    icon: selectedCategory == 'Downloaded'
+                        ? Icons.download_done_outlined
+                        : Icons.search_off_rounded,
+                    title: selectedCategory == 'Downloaded'
+                        ? 'No downloaded materials'
+                        : 'No materials match your search',
+                    message: selectedCategory == 'Downloaded'
+                        ? 'Download materials to study offline without an internet connection.'
+                        : 'Try adjusting your search query or switching categories.',
+                    actionLabel: selectedCategory == 'Downloaded'
+                        ? 'Browse Materials'
+                        : (_isFocusedOnRecommendations ? 'Show all materials' : 'Clear search'),
+                    onAction: () {
+                      if (selectedCategory == 'Downloaded') {
+                        setState(() => _selectedCategoryIndex = 0);
+                      } else if (_isFocusedOnRecommendations && _searchQuery.isEmpty) {
+                        setState(() => _isFocusedOnRecommendations = false);
+                      } else {
+                        _clearSearch();
+                      }
+                    },
+                  )
               else
                 ...filteredMaterials.map((material) {
                   final isDownloaded = _downloadedIds.contains(material.id);

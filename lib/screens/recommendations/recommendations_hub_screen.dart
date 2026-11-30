@@ -119,7 +119,11 @@ class _RecommendationsHubScreenState extends State<RecommendationsHubScreen> {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (context) => const MaterialsScreen(),
+                                    builder: (context) => MaterialsScreen(
+                                      recommendations: _recommendations.isNotEmpty
+                                          ? _recommendations
+                                          : null,
+                                    ),
                                   ),
                                 );
                               },
