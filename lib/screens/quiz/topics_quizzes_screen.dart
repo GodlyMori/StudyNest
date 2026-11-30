@@ -62,7 +62,7 @@ class TopicsQuizzesScreen extends StatelessWidget {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => const QuizScreen(subject: 'Diagnostic Quiz'),
+                        builder: (context) => const QuizScreen(isDiagnostic: true),
                       ),
                     );
                   },
