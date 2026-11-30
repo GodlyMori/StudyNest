@@ -76,6 +76,12 @@ void main() {
       expect(integrals.content.contains('24 - 4 = 20'), isTrue);
       expect(integrals.content.contains('(1/4) * e^(2x) * (2x - 1) + C'), isTrue);
     });
+
+    test('Calculus Integrals Example 1 Simpson rule verification uses f(1) = 4 and evaluates to 20 (not 6)', () {
+      final integrals = StudyMaterialBank.getById('mat_calculus_integrals')!;
+      expect(integrals.content.contains("Simpson's rule: (1/3)*(4 + 4*9 + 20) = 20"), isTrue);
+      expect(integrals.content.contains("Simpson's rule: (1/3)*(6 + 4*9 + 20) = 20"), isFalse);
+    });
   });
 
   group('Seed Flashcards Integrity & Seeding Mechanics', () {

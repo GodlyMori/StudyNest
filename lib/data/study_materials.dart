@@ -200,7 +200,7 @@ class StudyMaterialBank {
           '  F(1) = 1^3 - 2(1^2) + 5(1) = 1 - 2 + 5 = 4.\n'
           'Step 4: Compute F(3) - F(1):\n'
           '  Result = 24 - 4 = 20.\n'
-          'Verification: The interval width is 2; average height is 20 / 2 = 10. Midpoint f(2) = 3(4) - 4(2) + 5 = 9. Simpson\'s rule: (1/3)*(6 + 4*9 + 20) = 20. Exact.\n\n'
+          'Verification: The interval width is 2; average height is 20 / 2 = 10. Midpoint f(2) = 3(4) - 4(2) + 5 = 9. Simpson\'s rule: (1/3)*(4 + 4*9 + 20) = 20. Exact.\n\n'
           'Example 2 (u-Substitution Technique):\n'
           'Evaluate indefinite integral ∫ 2x * sqrt(x^2 + 4) dx.\n'
           'Step 1: Set u = x^2 + 4.\n'
