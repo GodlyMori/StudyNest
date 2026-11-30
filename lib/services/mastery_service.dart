@@ -89,6 +89,7 @@ class MasteryService {
     isOnline: NetworkService.isOnline,
     getCurrentUserId: () => SupabaseService.instance.currentUser?.id,
     onMasteryChanged: () => MasteryService.invalidateCache(),
+    onTopicReviewed: (topic) => MasteryService.updateSingleTopic(topic),
   );
 
   static Map<String, TopicMastery>? _cachedMasteries;
@@ -100,6 +101,14 @@ class MasteryService {
     _cachedMasteries = null;
     _masteriesCacheTime = null;
     RecommendationEngine.invalidateCache();
+  }
+
+  /// Updates a single topic in the cache without invalidating recommendations ranking.
+  static void updateSingleTopic(TopicMastery topic) {
+    if (_cachedMasteries != null) {
+      _cachedMasteries![topic.key] = topic;
+      _masteriesCacheTime = DateTime.now();
+    }
   }
 
   /// Updates the topic mastery cache immediately and persists to local storage.
@@ -149,7 +158,10 @@ class MasteryService {
     Future<List<QuestionAttempt>> remoteAttemptsFuture = Future.value(const []);
 
     if (canFetchRemote) {
-      remoteMasteriesFuture = tracker.remoteSink.fetchTopicMasteries(userId).catchError((e) {
+      remoteMasteriesFuture = tracker.remoteSink
+          .fetchTopicMasteries(userId)
+          .timeout(const Duration(seconds: 3))
+          .catchError((e) {
         debugPrint('Error fetching topic_mastery: $e');
         return <TopicMastery>[];
       });
@@ -159,6 +171,7 @@ class MasteryService {
           .select()
           .eq('user_id', userId)
           .order('answered_at', ascending: true)
+          .timeout(const Duration(seconds: 3))
           .then((rows) => (rows as List)
               .map((r) => QuestionAttempt.fromJson(Map<String, dynamic>.from(r as Map)))
               .toList())

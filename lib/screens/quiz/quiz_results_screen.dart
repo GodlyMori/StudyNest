@@ -429,7 +429,10 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => const RecommendationsHubScreen(),
+                        builder: (context) => RecommendationsHubScreen(
+                          initialRecommendations:
+                              _recommendations.isNotEmpty ? _recommendations : null,
+                        ),
                       ),
                     ).then((_) => _loadRecommendations());
                   },

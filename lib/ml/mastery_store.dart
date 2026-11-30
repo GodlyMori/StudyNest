@@ -47,6 +47,7 @@ class MasteryTracker {
   final String? Function() getCurrentUserId;
   final BktModel model;
   final void Function()? onMasteryChanged;
+  final void Function(TopicMastery)? onTopicReviewed;
 
   MasteryTracker({
     required this.storage,
@@ -55,6 +56,7 @@ class MasteryTracker {
     required this.getCurrentUserId,
     this.model = const BktModel(),
     this.onMasteryChanged,
+    this.onTopicReviewed,
   });
 
   /// Updates the topic's mastery immediately when a question is answered,
@@ -148,7 +150,7 @@ class MasteryTracker {
 
     masteries[key] = updated;
     await storage.saveTopicMasteries(userId, masteries);
-    onMasteryChanged?.call();
+    onTopicReviewed?.call(updated);
 
     if (userId != null && remoteSink.isReady && await isOnline()) {
       try {

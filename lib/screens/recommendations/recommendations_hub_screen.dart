@@ -5,7 +5,12 @@ import '../quiz/quiz_screen.dart';
 import '../materials/materials_screen.dart';
 
 class RecommendationsHubScreen extends StatefulWidget {
-  const RecommendationsHubScreen({super.key});
+  final List<RecommendationItem>? initialRecommendations;
+
+  const RecommendationsHubScreen({
+    super.key,
+    this.initialRecommendations,
+  });
 
   @override
   State<RecommendationsHubScreen> createState() => _RecommendationsHubScreenState();
@@ -18,7 +23,12 @@ class _RecommendationsHubScreenState extends State<RecommendationsHubScreen> {
   @override
   void initState() {
     super.initState();
-    _loadRecommendations();
+    if (widget.initialRecommendations != null && widget.initialRecommendations!.isNotEmpty) {
+      _recommendations = List<RecommendationItem>.from(widget.initialRecommendations!);
+      _isLoading = false;
+    } else {
+      _loadRecommendations();
+    }
   }
 
   Future<void> _loadRecommendations() async {
@@ -258,6 +268,7 @@ class _RecommendationsHubScreenState extends State<RecommendationsHubScreen> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
+              minimumSize: Size.zero,
             ),
             onPressed: () {
               Navigator.push(
