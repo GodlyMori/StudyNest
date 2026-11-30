@@ -50,7 +50,10 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
       local = await MaterialDownloadService.getDownloadedMaterial(widget.material.id);
       location = await MaterialDownloadService.getSavedLocation(widget.material.id);
     }
-    final cards = await FlashcardService.getFlashcardsForMaterial(widget.material.id);
+    final cards = await FlashcardService.getFlashcardsForMaterial(
+      widget.material.id,
+      seedIfNeeded: true,
+    );
 
     if (mounted) {
       setState(() {
@@ -78,7 +81,10 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
   }
 
   Future<void> _openStudyFlashcards() async {
-    final cards = await FlashcardService.getFlashcardsForMaterial(widget.material.id);
+    final cards = await FlashcardService.getFlashcardsForMaterial(
+      widget.material.id,
+      seedIfNeeded: true,
+    );
     if (cards.isEmpty) return;
     if (!mounted) return;
     await Navigator.push(

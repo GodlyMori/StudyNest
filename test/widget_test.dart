@@ -371,7 +371,7 @@ void main() {
     // Verify Title, Meta, and Full content are displayed
     expect(find.text('Material Details'), findsOneWidget);
     expect(find.text('Derivatives Cheat Sheet'), findsOneWidget);
-    expect(find.text('Maths • 8 min • Easy'), findsOneWidget);
+    expect(find.text('Maths • 15 min • Easy'), findsOneWidget);
     expect(find.textContaining('Product rule: (uv)\' = u\'v + uv\''), findsOneWidget);
   });
 

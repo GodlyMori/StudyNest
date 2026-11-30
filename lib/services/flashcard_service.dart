@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../data/seed_flashcards.dart';
 import '../models/flashcard.dart';
 import '../ml/sm2_scheduler.dart';
 import 'network_service.dart';
@@ -67,11 +68,34 @@ class FlashcardService {
     return localCards;
   }
 
+  /// Ensures seed flashcards are saved for the specified material (or all materials).
+  /// Idempotent: checks existing IDs first so cards are never duplicated.
+  static Future<void> ensureSeeded({String? materialId, String? userId}) async {
+    final uid = userId ?? SupabaseService.instance.currentUser?.id;
+    final all = await getAllFlashcards(userId: uid);
+    final existingIds = all.map((c) => c.id).toSet();
+
+    final seeds = SeedFlashcards.defaultSeedFlashcards.where((seed) {
+      if (materialId != null && seed.materialId != materialId) {
+        return false;
+      }
+      return !existingIds.contains(seed.id);
+    }).toList();
+
+    if (seeds.isNotEmpty) {
+      await saveFlashcards(seeds, userId: uid);
+    }
+  }
+
   /// Returns flashcards for a specific material.
   static Future<List<Flashcard>> getFlashcardsForMaterial(
     String materialId, {
     String? userId,
+    bool seedIfNeeded = false,
   }) async {
+    if (seedIfNeeded) {
+      await ensureSeeded(materialId: materialId, userId: userId);
+    }
     final all = await getAllFlashcards(userId: userId);
     return all.where((c) => c.materialId == materialId).toList();
   }
