@@ -6,6 +6,7 @@ import '../ml/mastery_store.dart';
 import '../ml/question_attempt.dart';
 import 'attempt_sync_service.dart';
 import 'network_service.dart';
+import 'recommendation_engine.dart';
 import 'supabase_service.dart';
 
 /// [MasteryStorage] backed by [SharedPreferences] for on-device caching.
@@ -87,35 +88,121 @@ class MasteryService {
     remoteSink: SupabaseMasteryRemoteSink(),
     isOnline: NetworkService.isOnline,
     getCurrentUserId: () => SupabaseService.instance.currentUser?.id,
+    onMasteryChanged: () => MasteryService.invalidateCache(),
   );
 
-  /// Loads topic masteries, rebuilding chronologically from `question_attempts`
-  /// (local cache, or remote Supabase if local is empty) when `topic_mastery` is empty.
-  static Future<Map<String, TopicMastery>> loadOrRebuildMasteries() async {
-    final userId = SupabaseService.instance.currentUser?.id;
-    var attempts = await AttemptSyncService.logger.getAttempts(userId: userId);
+  static Map<String, TopicMastery>? _cachedMasteries;
+  static DateTime? _masteriesCacheTime;
+  static const Duration cacheTtl = Duration(seconds: 60);
 
-    if (attempts.isEmpty &&
-        userId != null &&
+  /// Invalidates the topic mastery cache and the recommendations cache.
+  static void invalidateCache() {
+    _cachedMasteries = null;
+    _masteriesCacheTime = null;
+    RecommendationEngine.invalidateCache();
+  }
+
+  /// Updates the topic mastery cache immediately and persists to local storage.
+  static Future<void> updateCache(Map<String, TopicMastery> masteries) async {
+    _cachedMasteries = Map<String, TopicMastery>.from(masteries);
+    _masteriesCacheTime = DateTime.now();
+    await tracker.storage.saveTopicMasteries(
+      SupabaseService.instance.currentUser?.id,
+      masteries,
+    );
+    RecommendationEngine.invalidateCache();
+  }
+
+  /// Loads topic masteries, checking in-memory cache first (60s TTL), and rebuilding
+  /// chronologically from `question_attempts` when `topic_mastery` is empty.
+  ///
+  /// Parallelizes the remote `topic_mastery` and `question_attempts` fetches
+  /// with Future.wait where they do not depend on each other.
+  static Future<Map<String, TopicMastery>> loadOrRebuildMasteries({bool forceRefresh = false}) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getKeys().isEmpty) {
+      _cachedMasteries = null;
+      _masteriesCacheTime = null;
+      RecommendationEngine.invalidateCache();
+    }
+
+    final now = DateTime.now();
+    if (!forceRefresh &&
+        _cachedMasteries != null &&
+        _masteriesCacheTime != null &&
+        now.difference(_masteriesCacheTime!) < cacheTtl) {
+      return _cachedMasteries!;
+    }
+
+    final userId = SupabaseService.instance.currentUser?.id;
+
+    // Parallelize local storage reads
+    final localMasteriesFuture = tracker.storage.loadTopicMasteries(userId);
+    final localAttemptsFuture = AttemptSyncService.logger.getAttempts(userId: userId);
+
+    // Parallelize remote fetches if signed in and online
+    final bool canFetchRemote = userId != null &&
         SupabaseService.instance.isInitialized &&
-        await NetworkService.isOnline()) {
-      try {
-        final rows = await SupabaseService.instance.client
-            .from('question_attempts')
-            .select()
-            .eq('user_id', userId)
-            .order('answered_at', ascending: true);
-        attempts = (rows as List)
-            .map((r) => QuestionAttempt.fromJson(Map<String, dynamic>.from(r as Map)))
-            .toList();
-      } catch (e) {
+        await NetworkService.isOnline();
+
+    Future<List<TopicMastery>> remoteMasteriesFuture = Future.value(const []);
+    Future<List<QuestionAttempt>> remoteAttemptsFuture = Future.value(const []);
+
+    if (canFetchRemote) {
+      remoteMasteriesFuture = tracker.remoteSink.fetchTopicMasteries(userId).catchError((e) {
+        debugPrint('Error fetching topic_mastery: $e');
+        return <TopicMastery>[];
+      });
+
+      remoteAttemptsFuture = SupabaseService.instance.client
+          .from('question_attempts')
+          .select()
+          .eq('user_id', userId)
+          .order('answered_at', ascending: true)
+          .then((rows) => (rows as List)
+              .map((r) => QuestionAttempt.fromJson(Map<String, dynamic>.from(r as Map)))
+              .toList())
+          .catchError((e) {
         debugPrint('Error fetching question_attempts for mastery rebuild: $e');
+        return <QuestionAttempt>[];
+      });
+    }
+
+    final results = await Future.wait([
+      localMasteriesFuture,
+      localAttemptsFuture,
+      remoteMasteriesFuture,
+      remoteAttemptsFuture,
+    ]);
+
+    final localMasteries = results[0] as Map<String, TopicMastery>;
+    final localAttempts = results[1] as List<QuestionAttempt>;
+    final remoteMasteries = results[2] as List<TopicMastery>;
+    final remoteAttempts = results[3] as List<QuestionAttempt>;
+
+    Map<String, TopicMastery> finalMasteries = {};
+
+    if (remoteMasteries.isNotEmpty) {
+      final merged = Map<String, TopicMastery>.from(localMasteries);
+      for (final row in remoteMasteries) {
+        final existing = merged[row.key];
+        if (existing == null || row.updatedAt.isAfter(existing.updatedAt)) {
+          merged[row.key] = row;
+        }
+      }
+      await tracker.storage.saveTopicMasteries(userId, merged);
+      finalMasteries = merged;
+    } else {
+      final attempts = localAttempts.isNotEmpty ? localAttempts : remoteAttempts;
+      if (attempts.isNotEmpty && (localMasteries.isEmpty || canFetchRemote)) {
+        finalMasteries = await tracker.rebuildFromAttempts(attempts, userId: userId);
+      } else {
+        finalMasteries = localMasteries;
       }
     }
 
-    return tracker.getMasteries(
-      userId: userId,
-      fallbackAttempts: attempts,
-    );
+    _cachedMasteries = finalMasteries;
+    _masteriesCacheTime = DateTime.now();
+    return finalMasteries;
   }
 }

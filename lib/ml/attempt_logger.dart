@@ -72,6 +72,7 @@ class AttemptLogger {
   final DateTime Function() _clock;
   final String Function() _idGenerator;
   final int batchSize;
+  final void Function(QuestionAttempt)? onAttemptLogged;
 
   Future<int>? _syncInFlight;
 
@@ -83,6 +84,7 @@ class AttemptLogger {
     DateTime Function()? clock,
     String Function()? idGenerator,
     this.batchSize = 50,
+    this.onAttemptLogged,
   })  : _clock = clock ?? (() => DateTime.now().toUtc()),
         _idGenerator = idGenerator ?? QuestionAttempt.generateUuidV4;
 
@@ -134,6 +136,7 @@ class AttemptLogger {
       await syncOutbox();
     }
 
+    onAttemptLogged?.call(attempt);
     return attempt;
   }
 

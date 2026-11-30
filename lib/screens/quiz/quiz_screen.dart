@@ -93,6 +93,7 @@ class _QuizScreenState extends State<QuizScreen> {
   final Map<String, ({int correct, int total, int hints})> _topicSessionStats = {};
   final Map<String, String> _topicSubjects = {};
   Map<String, TopicMastery> _preQuizMasteries = {};
+  final Map<String, TopicMastery> _sessionMasteries = {};
 
   @override
   void initState() {
@@ -245,6 +246,25 @@ class _QuizScreenState extends State<QuizScreen> {
       isCorrect: isCorrect,
     );
 
+    // Update in-memory session mastery immediately
+    final key = TopicMastery.topicKey(question.subject, question.topic);
+    final model = MasteryService.tracker.model;
+    final priorMastery = _sessionMasteries[key]?.mastery ??
+        _preQuizMasteries[key]?.mastery ??
+        model.params.pInit;
+    final nextMastery = model.updateMastery(
+      priorMastery,
+      correct: isCorrect,
+      hintUsed: hintUsed,
+    );
+    _sessionMasteries[key] = TopicMastery(
+      userId: SupabaseService.instance.currentUser?.id,
+      subject: question.subject,
+      topic: question.topic,
+      mastery: nextMastery,
+      updatedAt: DateTime.now().toUtc(),
+    );
+
     // Log per-question attempt and update BKT mastery immediately
     AttemptSyncService.logger
         .logAttempt(
@@ -360,41 +380,12 @@ class _QuizScreenState extends State<QuizScreen> {
 
     final displaySubject = widget.isDiagnostic ? 'Diagnostic' : widget.subject;
 
-    // Save completed quiz result (Phase 1 & Phase 2 contract)
-    final user = SupabaseService.instance.currentUser;
-    if (user == null) {
-      await GuestScoreService.saveGuestScore(
-        subject: displaySubject,
-        score: score,
-        grade: grade,
-      );
-    } else {
-      await GuestScoreService.saveGuestScore(
-        subject: displaySubject,
-        score: score,
-        grade: grade,
-      );
-      await GuestScoreService.migrateGuestScoresToAccount(user.id);
-    }
+    // Combine pre-quiz masteries with local session updates to form the fresh mastery map
+    final freshMasteries = Map<String, TopicMastery>.from(_preQuizMasteries)
+      ..addAll(_sessionMasteries);
 
-    // Update SM-2 spaced-repetition schedule per topic based on session performance
-    for (final entry in _topicSessionStats.entries) {
-      final topicSubject = _topicSubjects[entry.key] ?? widget.subject;
-      await MasteryService.tracker.recordTopicReview(
-        subject: topicSubject,
-        topic: entry.key,
-        correctCount: entry.value.correct,
-        totalCount: entry.value.total,
-        hintCount: entry.value.hints,
-      );
-    }
-
-    // Recompute and persist total XP, and sync updated level to Supabase
-    await XpService.recordQuizFinish();
-
-    widget.onQuizCompleted?.call(_correctCount, total);
-
-    final freshMasteries = await MasteryService.loadOrRebuildMasteries();
+    // Update in-memory cache so subsequent screens (results, hub) have access to fresh data
+    MasteryService.updateCache(freshMasteries);
 
     Map<String, int>? subjectMasteries;
     List<TopicMasteryMovement>? masteryMovements;
@@ -423,6 +414,8 @@ class _QuizScreenState extends State<QuizScreen> {
       );
     }
 
+    widget.onQuizCompleted?.call(_correctCount, total);
+
     if (!mounted) return;
     Navigator.pushReplacement(
       context,
@@ -440,6 +433,74 @@ class _QuizScreenState extends State<QuizScreen> {
         ),
       ),
     );
+
+    // Run persistence chain in background without awaiting before navigation
+    unawaited(persistQuizCompletion(
+      displaySubject: displaySubject,
+      score: score,
+      grade: grade,
+      topicSessionStats: Map.from(_topicSessionStats),
+      topicSubjects: Map.from(_topicSubjects),
+      defaultSubject: widget.subject,
+    ));
+  }
+
+  /// Background persistence chain for completed quizzes.
+  /// Runs asynchronously without blocking the UI transition to the results screen.
+  static Future<void> persistQuizCompletion({
+    required String displaySubject,
+    required int score,
+    required String grade,
+    required Map<String, ({int correct, int total, int hints})> topicSessionStats,
+    required Map<String, String> topicSubjects,
+    required String defaultSubject,
+  }) async {
+    try {
+      final user = SupabaseService.instance.currentUser;
+      if (user == null) {
+        await GuestScoreService.saveGuestScore(
+          subject: displaySubject,
+          score: score,
+          grade: grade,
+        );
+      } else {
+        await GuestScoreService.saveGuestScore(
+          subject: displaySubject,
+          score: score,
+          grade: grade,
+        );
+        await GuestScoreService.migrateGuestScoresToAccount(user.id);
+      }
+    } catch (e) {
+      debugPrint('Background quiz persistence error (score): $e');
+    }
+
+    try {
+      for (final entry in topicSessionStats.entries) {
+        final topicSubject = topicSubjects[entry.key] ?? defaultSubject;
+        await MasteryService.tracker.recordTopicReview(
+          subject: topicSubject,
+          topic: entry.key,
+          correctCount: entry.value.correct,
+          totalCount: entry.value.total,
+          hintCount: entry.value.hints,
+        );
+      }
+    } catch (e) {
+      debugPrint('Background quiz persistence error (topic reviews): $e');
+    }
+
+    try {
+      await XpService.recordQuizFinish();
+    } catch (e) {
+      debugPrint('Background quiz persistence error (XP): $e');
+    }
+
+    try {
+      await MasteryService.loadOrRebuildMasteries(forceRefresh: true);
+    } catch (e) {
+      debugPrint('Background quiz persistence error (mastery refresh): $e');
+    }
   }
 
   @override

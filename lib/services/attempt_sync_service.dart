@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../ml/attempt_logger.dart';
 import '../ml/question_attempt.dart';
+import 'mastery_service.dart';
 import 'network_service.dart';
 import 'supabase_service.dart';
 
@@ -90,5 +91,6 @@ class AttemptSyncService {
     remoteSink: SupabaseAttemptRemoteSink(),
     isOnline: NetworkService.isOnline,
     getCurrentUserId: () => SupabaseService.instance.currentUser?.id,
+    onAttemptLogged: (_) => MasteryService.invalidateCache(),
   );
 }
