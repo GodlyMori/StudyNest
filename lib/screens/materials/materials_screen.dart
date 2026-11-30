@@ -196,11 +196,13 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
       }
     } else {
       await MaterialDownloadService.downloadMaterial(material);
+      final location = await MaterialDownloadService.getSavedLocation(material.id);
       if (mounted) {
+        final locationMsg = location != null && location.isNotEmpty ? ' • Saved to $location' : '';
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Downloaded for offline use'),
-            duration: Duration(seconds: 2),
+          SnackBar(
+            content: Text('Downloaded$locationMsg'),
+            duration: const Duration(seconds: 3),
             backgroundColor: AppColors.success,
           ),
         );

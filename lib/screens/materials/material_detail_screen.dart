@@ -24,6 +24,7 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
   bool _isLoading = true;
   bool _isOnline = true;
   StudyMaterial? _localMaterial;
+  String? _savedLocation;
   int _cardCount = 0;
 
   @override
@@ -44,8 +45,10 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
     final downloaded = await MaterialDownloadService.isDownloaded(widget.material.id);
     final online = await NetworkService.isOnline();
     StudyMaterial? local;
+    String? location;
     if (downloaded) {
       local = await MaterialDownloadService.getDownloadedMaterial(widget.material.id);
+      location = await MaterialDownloadService.getSavedLocation(widget.material.id);
     }
     final cards = await FlashcardService.getFlashcardsForMaterial(widget.material.id);
 
@@ -54,6 +57,7 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
         _isDownloaded = downloaded;
         _isOnline = online;
         _localMaterial = local;
+        _savedLocation = location;
         _cardCount = cards.length;
         _isLoading = false;
       });
@@ -96,6 +100,7 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
         setState(() {
           _isDownloaded = false;
           _localMaterial = null;
+          _savedLocation = null;
         });
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -107,15 +112,18 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
     } else {
       await MaterialDownloadService.downloadMaterial(widget.material);
       final local = await MaterialDownloadService.getDownloadedMaterial(widget.material.id);
+      final location = await MaterialDownloadService.getSavedLocation(widget.material.id);
       if (mounted) {
         setState(() {
           _isDownloaded = true;
           _localMaterial = local;
+          _savedLocation = location;
         });
+        final locationMsg = location != null && location.isNotEmpty ? ' • Saved to $location' : '';
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Downloaded for offline use'),
-            duration: Duration(seconds: 2),
+          SnackBar(
+            content: Text('Downloaded$locationMsg'),
+            duration: const Duration(seconds: 3),
             backgroundColor: AppColors.success,
           ),
         );
@@ -355,22 +363,39 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
                             color: AppColors.success.withOpacity(0.25),
                           ),
                         ),
-                        child: const Row(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(
+                            const Icon(
                               Icons.offline_pin,
                               color: AppColors.success,
                               size: 18,
                             ),
-                            SizedBox(width: 10),
+                            const SizedBox(width: 10),
                             Expanded(
-                              child: Text(
-                                'Loaded from local copy. Available without wifi.',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textDark,
-                                  fontWeight: FontWeight.w500,
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Loaded from local copy. Available without wifi.',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: AppColors.textDark,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  if (_savedLocation != null && _savedLocation!.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Saved to $_savedLocation',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.textSecondary,
+                                        fontWeight: FontWeight.w400,
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                           ],
