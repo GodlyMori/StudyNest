@@ -11,6 +11,41 @@ import '../models/user_profile_summary.dart';
 import '../ml/question_attempt.dart';
 import 'supabase_service.dart';
 
+class GroupActionException implements Exception {
+  final String message;
+
+  const GroupActionException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+class GroupLeavePreview {
+  final bool isLastMember;
+  final bool isOnlyAdmin;
+  final String? nextAdminUserId;
+  final String? nextAdminName;
+
+  const GroupLeavePreview({
+    required this.isLastMember,
+    required this.isOnlyAdmin,
+    this.nextAdminUserId,
+    this.nextAdminName,
+  });
+}
+
+class _SignedInLeaveState {
+  final List<Map<String, dynamic>> remainingRows;
+  final bool leaverIsAdmin;
+  final Map<String, dynamic>? nextAdminRow;
+
+  const _SignedInLeaveState({
+    required this.remainingRows,
+    required this.leaverIsAdmin,
+    required this.nextAdminRow,
+  });
+}
+
 class GroupService {
   static const String _joinedGroupsKey = 'studynest_joined_groups';
   static const String _allGroupsKey = 'studynest_all_groups';
@@ -150,6 +185,203 @@ class GroupService {
     }
   }
 
+  /// Compute the consequence shown in the Leave Group confirmation dialog.
+  static Future<GroupLeavePreview> getLeaveGroupPreview(String groupId) async {
+    final user = SupabaseService.instance.currentUser;
+    final isSignedIn = SupabaseService.instance.isInitialized && user != null;
+
+    if (!isSignedIn) {
+      return const GroupLeavePreview(
+        isLastMember: true,
+        isOnlyAdmin: true,
+      );
+    }
+
+    final state = await _computeSignedInLeaveState(groupId, user);
+    if (state.remainingRows.isEmpty) {
+      return GroupLeavePreview(
+        isLastMember: true,
+        isOnlyAdmin: state.leaverIsAdmin,
+      );
+    }
+
+    if (state.nextAdminRow != null) {
+      final nextAdminUserId = state.nextAdminRow!['user_id']?.toString() ?? '';
+      String nextAdminName = nextAdminUserId.length >= 8
+          ? nextAdminUserId.substring(0, 8)
+          : nextAdminUserId;
+      if (nextAdminUserId.isNotEmpty) {
+        try {
+          final profRes = await SupabaseService.instance.client
+              .from('profiles')
+              .select('id, display_name')
+              .eq('id', nextAdminUserId);
+          final rows = profRes as List;
+          if (rows.isNotEmpty) {
+            final dbName =
+                (rows.first as Map)['display_name']?.toString().trim();
+            if (dbName != null && dbName.isNotEmpty) {
+              nextAdminName = dbName;
+            }
+          }
+        } catch (e) {
+          debugPrint('Supabase next-admin profile lookup note: $e');
+        }
+      }
+      return GroupLeavePreview(
+        isLastMember: false,
+        isOnlyAdmin: true,
+        nextAdminUserId: nextAdminUserId,
+        nextAdminName: nextAdminName,
+      );
+    }
+
+    return const GroupLeavePreview(
+      isLastMember: false,
+      isOnlyAdmin: false,
+    );
+  }
+
+  /// Leave a study group with Messenger-style admin succession or last-member deletion.
+  static Future<void> leaveGroup(String groupId) async {
+    final user = SupabaseService.instance.currentUser;
+    final isSignedIn = SupabaseService.instance.isInitialized && user != null;
+    final prefs = await SharedPreferences.getInstance();
+
+    if (isSignedIn) {
+      final client = SupabaseService.instance.client;
+      final state = await _computeSignedInLeaveState(groupId, user);
+      var deletedGroup = false;
+
+      if (state.remainingRows.isEmpty) {
+        // group_members, group_invites, and group_messages cascade on groups(id) delete.
+        // group_challenges uses text group_id with no FK, so delete those rows first.
+        await client.from('group_challenges').delete().eq('group_id', groupId);
+        await client
+            .from('group_members')
+            .delete()
+            .eq('group_id', groupId)
+            .eq('user_id', user.id);
+        await client.from('groups').delete().eq('id', groupId);
+        deletedGroup = true;
+      } else {
+        if (state.nextAdminRow != null) {
+          final nextAdminUserId =
+              state.nextAdminRow!['user_id']?.toString() ?? '';
+          if (nextAdminUserId.isNotEmpty) {
+            await client
+                .from('group_members')
+                .update({'role': 'admin'})
+                .eq('group_id', groupId)
+                .eq('user_id', nextAdminUserId);
+          }
+        }
+        await client
+            .from('group_members')
+            .delete()
+            .eq('group_id', groupId)
+            .eq('user_id', user.id);
+      }
+
+      final all = await _loadFromCache(seedDefaults: false);
+      if (deletedGroup) {
+        all.removeWhere((g) => g.id == groupId);
+        await _saveAllGroups(all);
+        await prefs.remove('$_messagesPrefix$groupId');
+        await prefs.remove('group_challenges_$groupId');
+      } else {
+        final index = all.indexWhere((g) => g.id == groupId);
+        if (index >= 0) {
+          final existing = all[index];
+          all[index] = existing.copyWith(
+            isJoined: false,
+            memberCount: (existing.memberCount - 1).clamp(0, 999999),
+          );
+          await _saveAllGroups(all);
+        }
+      }
+    } else {
+      // Guest: local-only groups only have the guest as member, so leaving removes the local group.
+      final all = await _loadFromCache(seedDefaults: true);
+      all.removeWhere((g) => g.id == groupId);
+      await _saveAllGroups(all);
+      await prefs.remove('$_messagesPrefix$groupId');
+      await prefs.remove('group_challenges_$groupId');
+    }
+  }
+
+  static Future<_SignedInLeaveState> _computeSignedInLeaveState(
+    String groupId,
+    User user,
+  ) async {
+    final client = SupabaseService.instance.client;
+    final membersResponse = await client
+        .from('group_members')
+        .select('id, group_id, user_id, role, joined_at')
+        .eq('group_id', groupId)
+        .order('joined_at', ascending: true);
+
+    final memberRows = (membersResponse as List)
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+
+    String? createdBy;
+    try {
+      final groupResponse = await client
+          .from('groups')
+          .select('id, created_by')
+          .eq('id', groupId);
+      final groupRows = groupResponse as List;
+      if (groupRows.isNotEmpty) {
+        createdBy = (groupRows.first as Map)['created_by']?.toString();
+      }
+    } catch (e) {
+      debugPrint('Supabase group creator lookup note: $e');
+    }
+    if (createdBy == null || createdBy.isEmpty) {
+      final cached = await _loadFromCache(seedDefaults: false);
+      for (final g in cached) {
+        if (g.id == groupId && g.createdBy != null && g.createdBy!.isNotEmpty) {
+          createdBy = g.createdBy;
+          break;
+        }
+      }
+    }
+
+    Map<String, dynamic>? leaverRow;
+    final remainingRows = <Map<String, dynamic>>[];
+    for (final row in memberRows) {
+      final uid = row['user_id']?.toString();
+      if (uid == user.id && leaverRow == null) {
+        leaverRow = row;
+      } else if (uid != user.id) {
+        remainingRows.add(row);
+      }
+    }
+
+    bool isAdminRow(Map<String, dynamic> row) {
+      final role = row['role']?.toString().toLowerCase() ?? 'member';
+      final uid = row['user_id']?.toString();
+      return role == 'admin' ||
+          (createdBy != null && createdBy.isNotEmpty && uid == createdBy);
+    }
+
+    final leaverIsAdmin =
+        (leaverRow != null && isAdminRow(leaverRow)) ||
+        (createdBy != null && createdBy.isNotEmpty && createdBy == user.id);
+    final hasOtherAdmin = remainingRows.any(isAdminRow);
+    final nextAdminRow =
+        (leaverIsAdmin && !hasOtherAdmin && remainingRows.isNotEmpty)
+            ? remainingRows.first
+            : null;
+
+    return _SignedInLeaveState(
+      remainingRows: remainingRows,
+      leaverIsAdmin: leaverIsAdmin,
+      nextAdminRow: nextAdminRow,
+    );
+  }
+
   /// Create a new study group
   static Future<StudyGroup> createGroup({
     required String name,
@@ -277,6 +509,65 @@ class GroupService {
         .toList();
   }
 
+  /// Format an inviter's display name, stripping the domain if it looks like an email.
+  static String formatInviterDisplayName(String rawName) {
+    final trimmed = rawName.trim();
+    if (trimmed.isEmpty) return 'Group Admin';
+    final atIndex = trimmed.indexOf('@');
+    if (atIndex >= 0) {
+      final prefix = trimmed.substring(0, atIndex).trim();
+      return prefix.isNotEmpty ? prefix : 'Group Admin';
+    }
+    return trimmed;
+  }
+
+  static Future<String> _resolveInviterDisplayName() async {
+    final prefs = await SharedPreferences.getInstance();
+    final user = SupabaseService.instance.currentUser;
+    final isSignedIn = SupabaseService.instance.isInitialized && user != null;
+
+    if (isSignedIn) {
+      try {
+        final profileRes = await SupabaseService.instance.client
+            .from('profiles')
+            .select('display_name')
+            .eq('id', user.id);
+        final rows = profileRes as List;
+        if (rows.isNotEmpty) {
+          final dbName =
+              (rows.first as Map)['display_name']?.toString().trim();
+          if (dbName != null && dbName.isNotEmpty) {
+            return formatInviterDisplayName(dbName);
+          }
+        }
+      } catch (e) {
+        debugPrint('Supabase inviter profile lookup note: $e');
+      }
+
+      final localName = prefs.getString('user_display_name')?.trim();
+      if (localName != null && localName.isNotEmpty) {
+        return formatInviterDisplayName(localName);
+      }
+
+      final metaName = (user.userMetadata?['display_name'] as String?)?.trim();
+      if (metaName != null && metaName.isNotEmpty) {
+        return formatInviterDisplayName(metaName);
+      }
+
+      final email = user.email?.trim();
+      if (email != null && email.isNotEmpty) {
+        return formatInviterDisplayName(email);
+      }
+      return 'You';
+    }
+
+    final localName = prefs.getString('user_display_name')?.trim();
+    if (localName != null && localName.isNotEmpty) {
+      return formatInviterDisplayName(localName);
+    }
+    return 'You';
+  }
+
   /// Send an invite to a user for a group
   static Future<void> inviteUser({
     required String groupId,
@@ -284,9 +575,89 @@ class GroupService {
     required String inviteeId,
     required String inviteeName,
   }) async {
+    final user = SupabaseService.instance.currentUser;
+    final isSignedIn = SupabaseService.instance.isInitialized && user != null;
+    final inviterId = isSignedIn ? user.id : 'current_user';
+
+    // Guard 1: cannot invite yourself
+    if (inviteeId == inviterId) {
+      throw const GroupActionException('You cannot invite yourself.');
+    }
+
+    // Guard 2: invitee already a member of the group
+    if (isSignedIn) {
+      var alreadyMember = false;
+      try {
+        final existingMemberRows = await SupabaseService.instance.client
+            .from('group_members')
+            .select('user_id')
+            .eq('group_id', groupId)
+            .eq('user_id', inviteeId);
+        if ((existingMemberRows as List).isNotEmpty) {
+          alreadyMember = true;
+        }
+      } catch (e) {
+        debugPrint('Supabase invitee membership check note: $e');
+      }
+      if (alreadyMember) {
+        throw GroupActionException('$inviteeName is already in this group.');
+      }
+    }
+
+    // Guard 3: duplicate pending invite for same person and group
+    final prefs = await SharedPreferences.getInstance();
+    final data = prefs.getString(_invitesKey);
+    List<Map<String, dynamic>> list = [];
+    if (data != null) {
+      try {
+        list = (jsonDecode(data) as List)
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+      } catch (_) {
+        list = [];
+      }
+    }
+
+    var checkedRemotePending = false;
+    if (isSignedIn) {
+      var hasRemotePendingDuplicate = false;
+      try {
+        final existingInvites = await SupabaseService.instance.client
+            .from('group_invites')
+            .select('id')
+            .eq('group_id', groupId)
+            .eq('invitee_id', inviteeId)
+            .eq('status', 'pending');
+        checkedRemotePending = true;
+        if ((existingInvites as List).isNotEmpty) {
+          hasRemotePendingDuplicate = true;
+        }
+      } catch (e) {
+        debugPrint('Supabase duplicate invite check note: $e');
+      }
+      if (hasRemotePendingDuplicate) {
+        throw GroupActionException(
+          'An invite is already waiting for $inviteeName.',
+        );
+      }
+    }
+
+    if (!checkedRemotePending) {
+      final hasLocalPendingDuplicate = list.any(
+        (e) =>
+            e['group_id'] == groupId &&
+            e['invitee_id'] == inviteeId &&
+            (e['status'] ?? 'pending') == 'pending',
+      );
+      if (hasLocalPendingDuplicate) {
+        throw GroupActionException(
+          'An invite is already waiting for $inviteeName.',
+        );
+      }
+    }
+
     final inviteId = QuestionAttempt.generateUuidV4();
-    final inviterId = SupabaseService.instance.currentUser?.id ?? 'current_user';
-    final inviterName = SupabaseService.instance.currentUser?.email ?? 'You';
+    final inviterName = await _resolveInviterDisplayName();
 
     final invite = GroupInvite(
       id: inviteId,
@@ -299,18 +670,12 @@ class GroupService {
       createdAt: DateTime.now(),
     );
 
-    final prefs = await SharedPreferences.getInstance();
-    final data = prefs.getString(_invitesKey);
-    List<Map<String, dynamic>> list = [];
-    if (data != null) {
-      list = (jsonDecode(data) as List).map((e) => Map<String, dynamic>.from(e)).toList();
-    }
     list.add(invite.toJson());
     await prefs.setString(_invitesKey, jsonEncode(list));
 
     _inviteStreamController.add(invite);
 
-    if (SupabaseService.instance.isInitialized) {
+    if (isSignedIn) {
       try {
         await SupabaseService.instance.client.from('group_invites').insert({
           'id': inviteId,
@@ -370,37 +735,183 @@ class GroupService {
   static Future<List<GroupInvite>> getPendingInvites() async {
     final prefs = await SharedPreferences.getInstance();
     final data = prefs.getString(_invitesKey);
+    final user = SupabaseService.instance.currentUser;
+    final isSignedIn = SupabaseService.instance.isInitialized && user != null;
+    final currentUserId = isSignedIn ? user.id : 'current_user';
 
-    if (data == null) {
-      return [];
-    }
+    var localInvites = <GroupInvite>[];
+    if (data != null) {
+      try {
+        final list = jsonDecode(data) as List<dynamic>;
+        final parsed = list
+            .map((e) => GroupInvite.fromJson(e as Map<String, dynamic>))
+            .toList();
 
-    try {
-      final list = jsonDecode(data) as List<dynamic>;
-      final parsed = list
-          .map((e) => GroupInvite.fromJson(e as Map<String, dynamic>))
-          .toList();
+        const legacySeedIds = {'inv_default_1', 'inv_default_2'};
+        final cleaned = parsed
+            .where(
+              (i) =>
+                  !legacySeedIds.contains(i.id) && i.inviteeId != i.inviterId,
+            )
+            .toList();
 
-      const legacySeedIds = {'inv_default_1', 'inv_default_2'};
-      final cleaned = parsed
-          .where((i) => !legacySeedIds.contains(i.id))
-          .toList();
-
-      if (cleaned.length != parsed.length) {
-        if (cleaned.isEmpty) {
-          await prefs.remove(_invitesKey);
-        } else {
-          await prefs.setString(
-            _invitesKey,
-            jsonEncode(cleaned.map((i) => i.toJson()).toList()),
-          );
+        if (cleaned.length != parsed.length) {
+          if (cleaned.isEmpty) {
+            await prefs.remove(_invitesKey);
+          } else {
+            await prefs.setString(
+              _invitesKey,
+              jsonEncode(cleaned.map((i) => i.toJson()).toList()),
+            );
+          }
         }
+        localInvites = cleaned;
+      } catch (_) {
+        localInvites = [];
       }
-
-      return cleaned.where((i) => i.status == 'pending').toList();
-    } catch (_) {
-      return [];
     }
+
+    // Dedupe by id; local rows win on conflict.
+    final mergedById = <String, GroupInvite>{};
+    for (final invite in localInvites) {
+      mergedById[invite.id] = invite;
+    }
+
+    if (isSignedIn) {
+      try {
+        final client = SupabaseService.instance.client;
+        final remoteRes = await client
+            .from('group_invites')
+            .select('id, group_id, inviter_id, invitee_id, status, created_at')
+            .eq('invitee_id', user.id)
+            .eq('status', 'pending');
+
+        final remoteRows = (remoteRes as List)
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .where((row) {
+              final id = row['id']?.toString();
+              return id != null && id.isNotEmpty && !mergedById.containsKey(id);
+            })
+            .toList();
+
+        if (remoteRows.isNotEmpty) {
+          final groupIds = remoteRows
+              .map((r) => r['group_id']?.toString())
+              .whereType<String>()
+              .where((id) => id.isNotEmpty)
+              .toSet()
+              .toList();
+          final inviterIds = remoteRows
+              .map((r) => r['inviter_id']?.toString())
+              .whereType<String>()
+              .where((id) => id.isNotEmpty)
+              .toSet()
+              .toList();
+
+          final groupNames = <String, String>{};
+          if (groupIds.isNotEmpty) {
+            try {
+              final groupsRes = await client
+                  .from('groups')
+                  .select('id, name')
+                  .inFilter('id', groupIds);
+              for (final raw in (groupsRes as List)) {
+                final g = Map<String, dynamic>.from(raw as Map);
+                final gid = g['id']?.toString();
+                final gName = g['name']?.toString().trim();
+                if (gid != null && gName != null && gName.isNotEmpty) {
+                  groupNames[gid] = gName;
+                }
+              }
+            } catch (e) {
+              debugPrint('Supabase group names for invites note: $e');
+            }
+            if (groupNames.length < groupIds.length) {
+              final cachedGroups = await _loadFromCache(seedDefaults: false);
+              for (final g in cachedGroups) {
+                groupNames.putIfAbsent(g.id, () => g.name);
+              }
+            }
+          }
+
+          final inviterNames = <String, String>{};
+          if (inviterIds.isNotEmpty) {
+            try {
+              final profRes = await client
+                  .from('profiles')
+                  .select('id, display_name')
+                  .inFilter('id', inviterIds);
+              for (final raw in (profRes as List)) {
+                final p = Map<String, dynamic>.from(raw as Map);
+                final pid = p['id']?.toString();
+                final pName = p['display_name']?.toString().trim();
+                if (pid != null && pName != null && pName.isNotEmpty) {
+                  inviterNames[pid] = formatInviterDisplayName(pName);
+                }
+              }
+            } catch (e) {
+              debugPrint('Supabase inviter names for invites note: $e');
+            }
+          }
+
+          for (final row in remoteRows) {
+            final id = row['id'] as String;
+            final gid = row['group_id']?.toString() ?? '';
+            final inviterId = row['inviter_id']?.toString() ?? '';
+            final inviteeId = row['invitee_id']?.toString() ?? '';
+            final resolvedInviterName = inviterNames[inviterId] ??
+                (inviterId.length >= 8
+                    ? inviterId.substring(0, 8)
+                    : (inviterId.isNotEmpty ? inviterId : 'Group Admin'));
+
+            mergedById.putIfAbsent(
+              id,
+              () => GroupInvite(
+                id: id,
+                groupId: gid,
+                groupName: (row['group_name'] as String?) ??
+                    groupNames[gid] ??
+                    'Study Group',
+                inviterId: inviterId,
+                inviterName: (row['inviter_name'] as String?) ??
+                    resolvedInviterName,
+                inviteeId: inviteeId,
+                status: row['status']?.toString() ?? 'pending',
+                createdAt: row['created_at'] != null
+                    ? DateTime.tryParse(row['created_at'].toString()) ??
+                        DateTime.now()
+                    : DateTime.now(),
+              ),
+            );
+          }
+        }
+      } catch (e) {
+        debugPrint('Supabase getPendingInvites note: $e');
+      }
+    }
+
+    return mergedById.values
+        .where(
+          (i) =>
+              i.status == 'pending' &&
+              i.inviteeId == currentUserId &&
+              i.inviterId != currentUserId,
+        )
+        .map(
+          (i) => i.inviterName.contains('@')
+              ? GroupInvite(
+                  id: i.id,
+                  groupId: i.groupId,
+                  groupName: i.groupName,
+                  inviterId: i.inviterId,
+                  inviterName: formatInviterDisplayName(i.inviterName),
+                  inviteeId: i.inviteeId,
+                  status: i.status,
+                  createdAt: i.createdAt,
+                )
+              : i,
+        )
+        .toList();
   }
 
   /// Respond to a group invitation (Accept / Decline)
@@ -408,25 +919,53 @@ class GroupService {
     required String inviteId,
     required bool accept,
   }) async {
+    final user = SupabaseService.instance.currentUser;
+    final isSignedIn = SupabaseService.instance.isInitialized && user != null;
+    final currentUserId = isSignedIn ? user.id : 'current_user';
+
     final prefs = await SharedPreferences.getInstance();
     final data = prefs.getString(_invitesKey);
-    if (data == null) return;
-
-    final list = (jsonDecode(data) as List).map((e) => Map<String, dynamic>.from(e)).toList();
-    final index = list.indexWhere((e) => e['id'] == inviteId);
-    if (index >= 0) {
-      final targetInvite = list[index];
-      targetInvite['status'] = accept ? 'accepted' : 'declined';
-      await prefs.setString(_invitesKey, jsonEncode(list));
-
-      if (accept) {
-        // Add member to group
-        final groupId = targetInvite['group_id'] as String;
-        await joinGroup(groupId);
+    List<Map<String, dynamic>> list = [];
+    if (data != null) {
+      try {
+        list = (jsonDecode(data) as List)
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+      } catch (_) {
+        list = [];
       }
     }
 
-    if (SupabaseService.instance.isInitialized) {
+    final index = list.indexWhere((e) => e['id'] == inviteId);
+    Map<String, dynamic>? targetInvite = index >= 0 ? list[index] : null;
+
+    if (targetInvite == null && isSignedIn) {
+      try {
+        final remoteRes = await SupabaseService.instance.client
+            .from('group_invites')
+            .select('id, group_id, inviter_id, invitee_id, status, created_at')
+            .eq('id', inviteId);
+        final rows = remoteRes as List;
+        if (rows.isNotEmpty) {
+          targetInvite = Map<String, dynamic>.from(rows.first as Map);
+        }
+      } catch (e) {
+        debugPrint('Supabase respondToInvite lookup note: $e');
+      }
+    }
+
+    if (targetInvite == null ||
+        targetInvite['invitee_id'] != currentUserId ||
+        targetInvite['inviter_id'] == currentUserId) {
+      throw const GroupActionException('This invite was not sent to you.');
+    }
+
+    if (index >= 0) {
+      list[index]['status'] = accept ? 'accepted' : 'declined';
+      await prefs.setString(_invitesKey, jsonEncode(list));
+    }
+
+    if (isSignedIn) {
       try {
         await SupabaseService.instance.client.from('group_invites').update({
           'status': accept ? 'accepted' : 'declined',
@@ -434,6 +973,11 @@ class GroupService {
       } catch (e) {
         debugPrint('Supabase respondToInvite note: $e');
       }
+    }
+
+    if (accept) {
+      final groupId = targetInvite['group_id'] as String;
+      await joinGroup(groupId);
     }
   }
 
@@ -678,7 +1222,9 @@ class GroupService {
         userIds.add(uid);
       }
     }
-    if (group.createdBy != null && group.createdBy!.isNotEmpty) {
+    if (userIds.isEmpty &&
+        group.createdBy != null &&
+        group.createdBy!.isNotEmpty) {
       userIds.add(group.createdBy!);
     }
     if (userIds.isEmpty) {
@@ -749,13 +1295,12 @@ class GroupService {
       );
     }
 
-    if (group.createdBy != null &&
-        group.createdBy!.isNotEmpty &&
-        !seenUserIds.contains(group.createdBy)) {
+    if (members.isEmpty &&
+        group.createdBy != null &&
+        group.createdBy!.isNotEmpty) {
       final creatorId = group.createdBy!;
       seenUserIds.add(creatorId);
-      members.insert(
-        0,
+      members.add(
         GroupMember(
           id: '${group.id}_$creatorId',
           groupId: group.id,

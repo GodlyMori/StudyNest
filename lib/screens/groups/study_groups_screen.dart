@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_assets.dart';
+import '../../models/group_message.dart';
 import '../../models/study_group.dart';
 import '../../services/group_service.dart';
 import '../../services/network_service.dart';
@@ -23,6 +24,7 @@ class _StudyGroupsScreenState extends State<StudyGroupsScreen> {
   int _selectedTab = 0; // 0: My Groups, 1: Discover
   List<StudyGroup> _myGroups = [];
   List<StudyGroup> _discoverGroups = [];
+  List<GroupMessage> _primaryGroupMessages = [];
   int _pendingInvitesCount = 0;
   bool _isLoading = true;
   bool _isOffline = false;
@@ -49,11 +51,19 @@ class _StudyGroupsScreenState extends State<StudyGroupsScreen> {
     final my = await GroupService.getMyGroups();
     final disc = await GroupService.getDiscoverGroups();
     final invites = await GroupService.getPendingInvites();
+    List<GroupMessage> primaryMsgs = [];
+    if (my.isNotEmpty) {
+      final allMsgs = await GroupService.getGroupMessages(my.first.id);
+      primaryMsgs = allMsgs.length > 2
+          ? allMsgs.sublist(allMsgs.length - 2)
+          : allMsgs;
+    }
 
     if (mounted) {
       setState(() {
         _myGroups = my;
         _discoverGroups = disc;
+        _primaryGroupMessages = primaryMsgs;
         _pendingInvitesCount = invites.length;
         _isLoading = false;
       });
@@ -96,13 +106,14 @@ class _StudyGroupsScreenState extends State<StudyGroupsScreen> {
     await _loadData();
   }
 
-  void _openFindUsers() {
-    Navigator.push(
+  Future<void> _openFindUsers() async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => const FindUsersScreen(),
       ),
     );
+    await _loadData();
   }
 
   void _openInvites() async {
@@ -289,9 +300,9 @@ class _StudyGroupsScreenState extends State<StudyGroupsScreen> {
                 // Chat Preview Box for My Groups
                 if (_myGroups.isNotEmpty)
                   GestureDetector(
-                    onTap: () {
+                    onTap: () async {
                       final primaryGroup = _myGroups.first;
-                      Navigator.push(
+                      await Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (context) => GroupChatScreen(
@@ -300,6 +311,7 @@ class _StudyGroupsScreenState extends State<StudyGroupsScreen> {
                           ),
                         ),
                       );
+                      await _loadData();
                     },
                     child: Container(
                       width: double.infinity,
@@ -321,32 +333,30 @@ class _StudyGroupsScreenState extends State<StudyGroupsScreen> {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          const Text(
-                            'Maya: Did anyone solve Q4?',
-                            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'Owl: Hint — try the chain rule',
-                            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-                          ),
-                          const SizedBox(height: 14),
-                          Container(
-                            height: 38,
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            decoration: BoxDecoration(
-                              color: context.surfaceMutedColor,
-                              borderRadius: BorderRadius.circular(19),
-                            ),
-                            alignment: Alignment.centerLeft,
-                            child: const Text(
-                              'Message…',
+                          if (_primaryGroupMessages.isEmpty)
+                            const Text(
+                              'No messages yet. Tap to open the chat.',
                               style: TextStyle(
                                 fontSize: 13,
                                 color: AppColors.textSecondary,
                               ),
-                            ),
-                          ),
+                            )
+                          else
+                            ...List.generate(_primaryGroupMessages.length, (i) {
+                              final msg = _primaryGroupMessages[i];
+                              return Padding(
+                                padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+                                child: Text(
+                                  '${msg.senderName}: ${msg.content}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              );
+                            }),
                         ],
                       ),
                     ),

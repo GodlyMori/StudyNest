@@ -117,7 +117,7 @@ void main() {
       expect(prefs.containsKey('studynest_group_invites'), isFalse);
     });
 
-    test('real invite created via inviteUser appears in getPendingInvites with UUID v4', () async {
+    test('outgoing invite created via inviteUser gets UUID v4 and stays out of inviter inbox', () async {
       await GroupService.inviteUser(
         groupId: 'group_history_buffs',
         groupName: 'History Buffs',
@@ -125,12 +125,19 @@ void main() {
         inviteeName: 'Maya Santos',
       );
 
-      final pending = await GroupService.getPendingInvites();
-      expect(pending.length, 1);
-      expect(uuidRegex.hasMatch(pending.first.id), isTrue);
-      expect(pending.first.groupId, 'group_history_buffs');
-      expect(pending.first.groupName, 'History Buffs');
-      expect(pending.first.status, 'pending');
+      final senderPending = await GroupService.getPendingInvites();
+      expect(senderPending, isEmpty);
+
+      final prefs = await SharedPreferences.getInstance();
+      final stored = jsonDecode(prefs.getString('studynest_group_invites')!)
+          as List<dynamic>;
+      expect(stored.length, 1);
+      final inv = GroupInvite.fromJson(stored.first as Map<String, dynamic>);
+      expect(uuidRegex.hasMatch(inv.id), isTrue);
+      expect(inv.groupId, 'group_history_buffs');
+      expect(inv.groupName, 'History Buffs');
+      expect(inv.inviteeId, 'user-target-123');
+      expect(inv.status, 'pending');
     });
 
     testWidgets('fresh StudyGroupsScreen shows View Invites (0) and inbox displays No pending invitations', (tester) async {
@@ -153,7 +160,7 @@ void main() {
       expect(find.text('No pending invitations'), findsOneWidget);
     });
 
-    testWidgets('real FindUsersScreen invite appears in GroupInvitesScreen, Accept joins group and Decline empties inbox', (tester) async {
+    testWidgets('FindUsersScreen invite excludes outgoing invite from sender inbox; incoming UUID invites accept and decline', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.lightTheme,
@@ -165,17 +172,37 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Invite first user to History Buffs
+      // Invite first user to History Buffs -> outgoing, should NOT appear in sender inbox
       await tester.tap(find.widgetWithText(ElevatedButton, 'Invite').first);
       await tester.pumpAndSettle();
 
-      // Add a second real invite for Physics Pioneers
-      await GroupService.inviteUser(
-        groupId: 'group_physics_pioneers',
-        groupName: 'Physics Pioneers',
-        inviteeId: 'user_jonas',
-        inviteeName: 'Jonas Reyes',
-      );
+      // Also store two incoming UUID v4 invites addressed to the current user
+      final prefs = await SharedPreferences.getInstance();
+      final existing = jsonDecode(prefs.getString('studynest_group_invites')!)
+          as List<dynamic>;
+      existing.addAll([
+        GroupInvite(
+          id: 'aaaaaaaa-1111-4111-8111-111111111111',
+          groupId: 'group_history_buffs',
+          groupName: 'History Buffs',
+          inviterId: 'user_maya',
+          inviterName: 'Maya Santos',
+          inviteeId: 'current_user',
+          status: 'pending',
+          createdAt: DateTime.utc(2026, 12, 4, 12, 0),
+        ).toJson(),
+        GroupInvite(
+          id: 'bbbbbbbb-2222-4222-8222-222222222222',
+          groupId: 'group_physics_pioneers',
+          groupName: 'Physics Pioneers',
+          inviterId: 'user_jonas',
+          inviterName: 'Jonas Reyes',
+          inviteeId: 'current_user',
+          status: 'pending',
+          createdAt: DateTime.utc(2026, 12, 4, 12, 5),
+        ).toJson(),
+      ]);
+      await prefs.setString('studynest_group_invites', jsonEncode(existing));
 
       await tester.pumpWidget(
         MaterialApp(

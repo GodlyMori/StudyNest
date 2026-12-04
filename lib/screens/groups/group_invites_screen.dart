@@ -44,21 +44,34 @@ class _GroupInvitesScreenState extends State<GroupInvitesScreen> {
   }
 
   Future<void> _handleResponse(GroupInvite invite, bool accept) async {
-    await GroupService.respondToInvite(inviteId: invite.id, accept: accept);
-    await _loadInvites();
+    try {
+      await GroupService.respondToInvite(inviteId: invite.id, accept: accept);
+      await _loadInvites();
 
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            accept
-                ? 'Accepted invitation to join "${invite.groupName}"!'
-                : 'Declined invitation.',
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              accept
+                  ? 'Accepted invitation to join "${invite.groupName}"!'
+                  : 'Declined invitation.',
+            ),
+            backgroundColor:
+                accept ? AppColors.success : AppColors.textSecondary,
+            duration: const Duration(seconds: 2),
           ),
-          backgroundColor: accept ? AppColors.success : AppColors.textSecondary,
-          duration: const Duration(seconds: 2),
-        ),
-      );
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString()),
+            backgroundColor: AppColors.error,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
     }
   }
 
@@ -175,7 +188,7 @@ class _GroupInvitesScreenState extends State<GroupInvitesScreen> {
                                         ),
                                         const SizedBox(height: 3),
                                         Text(
-                                          'Invited by ${invite.inviterName}',
+                                          'Invited by ${GroupService.formatInviterDisplayName(invite.inviterName)}',
                                           style: const TextStyle(
                                             fontSize: 13,
                                             color: AppColors.textSecondary,

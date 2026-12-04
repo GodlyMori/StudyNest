@@ -30,6 +30,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   List<GroupChallenge> _challenges = [];
   List<GroupMessage> _recentMessages = [];
   bool _isLoading = true;
+  bool _isLeaving = false;
 
   @override
   void initState() {
@@ -96,8 +97,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     }
   }
 
-  void _openInviteUsers() {
-    Navigator.push(
+  Future<void> _openInviteUsers() async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => FindUsersScreen(
@@ -106,6 +107,81 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         ),
       ),
     );
+    if (mounted) {
+      await _loadGroupData();
+    }
+  }
+
+  Future<void> _confirmAndLeaveGroup() async {
+    if (_isLeaving) return;
+    final preview = await GroupService.getLeaveGroupPreview(_group.id);
+    if (!mounted) return;
+
+    final String message;
+    if (preview.isLastMember) {
+      message = 'You are the last member. Leaving will delete the group.';
+    } else if (preview.isOnlyAdmin && preview.nextAdminName != null) {
+      message =
+          'You are the admin. ${preview.nextAdminName} will become the new admin.';
+    } else {
+      message =
+          'You will leave ${_group.name} and it will disappear from My Groups.';
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Leave Group'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              minimumSize: Size.zero,
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Leave'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isLeaving = true);
+    try {
+      await GroupService.leaveGroup(_group.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            preview.isLastMember
+                ? 'Left and deleted ${_group.name}.'
+                : 'You left ${_group.name}.',
+          ),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLeaving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not leave group: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
   }
 
   void _showCreateChallengeDialog() {
@@ -903,6 +979,32 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                         ),
                       ),
                     ),
+
+                    if (_group.isJoined) ...[
+                      const SizedBox(height: 24),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.error,
+                            side: const BorderSide(color: AppColors.error),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: _isLeaving ? null : _confirmAndLeaveGroup,
+                          icon: const Icon(Icons.exit_to_app_rounded),
+                          label: Text(
+                            _isLeaving ? 'Leaving...' : 'Leave Group',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
 
                     const SizedBox(height: 30),
                   ],

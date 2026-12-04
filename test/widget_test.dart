@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:study_nest/data/quiz_questions.dart';
 import 'package:study_nest/data/study_materials.dart';
 import 'package:study_nest/main.dart';
+import 'package:study_nest/models/group_invite.dart';
 import 'package:study_nest/models/study_session.dart';
 import 'package:study_nest/screens/auth/login_screen.dart';
 import 'package:study_nest/screens/auth/register_screen.dart';
@@ -808,18 +809,32 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await GroupService.resetToDefaults();
 
-    // Create 2 real pending invites via GroupService.inviteUser (no hardcoded seed invites)
-    await GroupService.inviteUser(
-      groupId: 'group_history_buffs',
-      groupName: 'History Buffs',
-      inviteeId: 'current_user',
-      inviteeName: 'You',
-    );
-    await GroupService.inviteUser(
-      groupId: 'group_physics_pioneers',
-      groupName: 'Physics Pioneers',
-      inviteeId: 'current_user',
-      inviteeName: 'You',
+    // Seed 2 incoming UUID v4 invites addressed to the guest ('current_user') from peers
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'studynest_group_invites',
+      jsonEncode([
+        GroupInvite(
+          id: '11111111-1111-4111-8111-111111111111',
+          groupId: 'group_history_buffs',
+          groupName: 'History Buffs',
+          inviterId: 'user_maya',
+          inviterName: 'Maya Santos',
+          inviteeId: 'current_user',
+          status: 'pending',
+          createdAt: DateTime.utc(2026, 12, 4, 10, 0),
+        ).toJson(),
+        GroupInvite(
+          id: '22222222-2222-4222-8222-222222222222',
+          groupId: 'group_physics_pioneers',
+          groupName: 'Physics Pioneers',
+          inviterId: 'user_jonas',
+          inviterName: 'Jonas Reyes',
+          inviteeId: 'current_user',
+          status: 'pending',
+          createdAt: DateTime.utc(2026, 12, 4, 11, 0),
+        ).toJson(),
+      ]),
     );
 
     await tester.pumpWidget(

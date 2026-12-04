@@ -93,24 +93,36 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
     final gId = widget.groupId ?? 'group_calc_crew';
     final gName = widget.groupName ?? 'Calculus Crew';
 
-    await GroupService.inviteUser(
-      groupId: gId,
-      groupName: gName,
-      inviteeId: user.id,
-      inviteeName: user.name,
-    );
-
-    if (mounted) {
-      setState(() {
-        _invitedUserIds.add(user.id);
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Invited ${user.name} to $gName!'),
-          backgroundColor: AppColors.success,
-          duration: const Duration(seconds: 2),
-        ),
+    try {
+      await GroupService.inviteUser(
+        groupId: gId,
+        groupName: gName,
+        inviteeId: user.id,
+        inviteeName: user.name,
       );
+
+      if (mounted) {
+        setState(() {
+          _invitedUserIds.add(user.id);
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Invited ${user.name} to $gName!'),
+            backgroundColor: AppColors.success,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString()),
+            backgroundColor: AppColors.error,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
     }
   }
 
