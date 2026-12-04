@@ -81,8 +81,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     }
   }
 
-  void _openChat() {
-    Navigator.push(
+  Future<void> _openChat() async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => GroupChatScreen(
@@ -91,6 +91,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         ),
       ),
     );
+    if (mounted) {
+      await _loadGroupData();
+    }
   }
 
   void _openInviteUsers() {

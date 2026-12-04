@@ -226,30 +226,12 @@ class GroupService {
       orElse: () => StudyGroup(id: groupId, name: 'Study Group', subject: 'General'),
     );
 
-    // Default members for display (Figma seed users: Maya Santos, Jonas Reyes, Sofia Cruz)
-    final members = [
-      const GroupMember(
-        id: 'm1',
-        groupId: 'group_calc_crew',
-        userId: 'u1',
-        name: 'Maya Santos',
-        role: 'Admin',
-      ),
-      const GroupMember(
-        id: 'm2',
-        groupId: 'group_calc_crew',
-        userId: 'u2',
-        name: 'Jonas Reyes',
-        role: 'Member',
-      ),
-      const GroupMember(
-        id: 'm3',
-        groupId: 'group_calc_crew',
-        userId: 'u3',
-        name: 'Sofia Cruz',
-        role: 'Member',
-      ),
-    ];
+    final user = SupabaseService.instance.currentUser;
+    final isSignedIn = SupabaseService.instance.isInitialized && user != null;
+
+    final members = isSignedIn
+        ? await _loadSignedInGroupMembers(group, user)
+        : await _loadGuestGroupMembers(group);
 
     final messages = await getGroupMessages(groupId);
 
@@ -471,52 +453,34 @@ class GroupService {
     final data = prefs.getString('$_messagesPrefix$groupId');
 
     if (data == null) {
-      // Seed default messages matching Figma Frame 26
-      final initial = [
-        GroupMessage(
-          id: 'msg_1',
-          groupId: groupId,
-          senderId: 'user_maya',
-          senderName: 'Maya',
-          content: 'Did anyone solve Q4 on the derivative of x²?',
-          createdAt: DateTime.now().subtract(const Duration(minutes: 10)),
-          isMe: false,
-          isOwl: false,
-        ),
-        GroupMessage(
-          id: 'msg_2',
-          groupId: groupId,
-          senderId: 'owl_bot',
-          senderName: 'Owl (Study Buddy)',
-          content: 'Hint: Use the power rule! Bring the exponent down: d/dx(x²) = 2x.',
-          createdAt: DateTime.now().subtract(const Duration(minutes: 9)),
-          isMe: false,
-          isOwl: true,
-        ),
-        GroupMessage(
-          id: 'msg_3',
-          groupId: groupId,
-          senderId: 'user_lucas',
-          senderName: 'Lucas',
-          content: 'Ah that makes sense now! Thanks Owl 🦉',
-          createdAt: DateTime.now().subtract(const Duration(minutes: 7)),
-          isMe: false,
-          isOwl: false,
-        ),
-      ];
-      await prefs.setString(
-        '$_messagesPrefix$groupId',
-        jsonEncode(initial.map((m) => m.toJson()).toList()),
-      );
-      return initial;
+      return [];
     }
 
     try {
       final list = jsonDecode(data) as List<dynamic>;
       final myId = SupabaseService.instance.currentUser?.id;
-      return list
+      final parsed = list
           .map((m) => GroupMessage.fromJson(m as Map<String, dynamic>, currentUserId: myId))
           .toList();
+
+      const seedIds = {'msg_1', 'msg_2', 'msg_3'};
+      const seedSenders = {'user_maya', 'owl_bot', 'user_lucas'};
+      final cleaned = parsed
+          .where((m) => !(seedIds.contains(m.id) && seedSenders.contains(m.senderId)))
+          .toList();
+
+      if (cleaned.length != parsed.length) {
+        if (cleaned.isEmpty) {
+          await prefs.remove('$_messagesPrefix$groupId');
+        } else {
+          await prefs.setString(
+            '$_messagesPrefix$groupId',
+            jsonEncode(cleaned.map((m) => m.toJson()).toList()),
+          );
+        }
+      }
+
+      return cleaned;
     } catch (_) {
       return [];
     }
@@ -677,7 +641,12 @@ class GroupService {
     }
     try {
       final list = jsonDecode(data) as List<dynamic>;
-      return list.map((g) => StudyGroup.fromJson(g as Map<String, dynamic>)).toList();
+      final decoded = list.map((g) => StudyGroup.fromJson(g as Map<String, dynamic>)).toList();
+      if (!seedDefaults) {
+        final seedIds = defaultGroups.map((g) => g.id).toSet();
+        return decoded.where((g) => !seedIds.contains(g.id)).toList();
+      }
+      return decoded;
     } catch (_) {
       if (seedDefaults) {
         return List<StudyGroup>.from(defaultGroups);
@@ -690,5 +659,160 @@ class GroupService {
     final prefs = await SharedPreferences.getInstance();
     final data = jsonEncode(groups.map((g) => g.toJson()).toList());
     await prefs.setString(_allGroupsKey, data);
+  }
+
+  static Future<List<GroupMember>> _loadSignedInGroupMembers(
+    StudyGroup group,
+    User currentUser,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final client = SupabaseService.instance.client;
+
+    List<Map<String, dynamic>> memberRows = [];
+    try {
+      final response = await client
+          .from('group_members')
+          .select('id, group_id, user_id, role')
+          .eq('group_id', group.id);
+      memberRows = (response as List)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+    } catch (e) {
+      debugPrint('Supabase group_members fetch note: $e');
+    }
+
+    final userIds = <String>{};
+    for (final row in memberRows) {
+      final uid = row['user_id']?.toString();
+      if (uid != null && uid.isNotEmpty) {
+        userIds.add(uid);
+      }
+    }
+    if (group.createdBy != null && group.createdBy!.isNotEmpty) {
+      userIds.add(group.createdBy!);
+    }
+    if (userIds.isEmpty) {
+      userIds.add(currentUser.id);
+    }
+
+    final profileNames = <String, String>{};
+    try {
+      final profilesResponse = await client
+          .from('profiles')
+          .select('id, display_name')
+          .inFilter('id', userIds.toList());
+      for (final raw in (profilesResponse as List)) {
+        final row = Map<String, dynamic>.from(raw as Map);
+        final id = row['id']?.toString();
+        final displayName = row['display_name']?.toString().trim();
+        if (id != null &&
+            id.isNotEmpty &&
+            displayName != null &&
+            displayName.isNotEmpty) {
+          profileNames[id] = displayName;
+        }
+      }
+    } catch (e) {
+      debugPrint('Supabase profiles fetch note for group members: $e');
+    }
+
+    String resolveMemberName(String userId) {
+      final profileName = profileNames[userId];
+      if (profileName != null && profileName.isNotEmpty) {
+        return profileName;
+      }
+      if (userId == currentUser.id) {
+        final metaName =
+            (currentUser.userMetadata?['display_name'] as String?)?.trim();
+        if (metaName != null && metaName.isNotEmpty) {
+          return metaName;
+        }
+        final localName = prefs.getString('user_display_name')?.trim();
+        if (localName != null && localName.isNotEmpty) {
+          return localName;
+        }
+        final emailPrefix = currentUser.email?.split('@').first.trim();
+        if (emailPrefix != null && emailPrefix.isNotEmpty) {
+          return emailPrefix;
+        }
+      }
+      return userId.length >= 8 ? userId.substring(0, 8) : userId;
+    }
+
+    final members = <GroupMember>[];
+    final seenUserIds = <String>{};
+
+    for (final row in memberRows) {
+      final uid = row['user_id']?.toString();
+      if (uid == null || uid.isEmpty || !seenUserIds.add(uid)) continue;
+
+      final rawRole = row['role']?.toString().toLowerCase() ?? 'member';
+      final isAdmin = rawRole == 'admin' || uid == group.createdBy;
+      members.add(
+        GroupMember(
+          id: row['id']?.toString() ?? '${group.id}_$uid',
+          groupId: group.id,
+          userId: uid,
+          name: resolveMemberName(uid),
+          role: isAdmin ? 'Admin' : 'Member',
+        ),
+      );
+    }
+
+    if (group.createdBy != null &&
+        group.createdBy!.isNotEmpty &&
+        !seenUserIds.contains(group.createdBy)) {
+      final creatorId = group.createdBy!;
+      seenUserIds.add(creatorId);
+      members.insert(
+        0,
+        GroupMember(
+          id: '${group.id}_$creatorId',
+          groupId: group.id,
+          userId: creatorId,
+          name: resolveMemberName(creatorId),
+          role: 'Admin',
+        ),
+      );
+    }
+
+    if (members.isEmpty) {
+      members.add(
+        GroupMember(
+          id: '${group.id}_${currentUser.id}',
+          groupId: group.id,
+          userId: currentUser.id,
+          name: resolveMemberName(currentUser.id),
+          role: 'Admin',
+        ),
+      );
+    }
+
+    members.sort((a, b) {
+      if (a.role == 'Admin' && b.role != 'Admin') return -1;
+      if (a.role != 'Admin' && b.role == 'Admin') return 1;
+      return 0;
+    });
+
+    return members;
+  }
+
+  static Future<List<GroupMember>> _loadGuestGroupMembers(
+    StudyGroup group,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final localName = prefs.getString('user_display_name')?.trim();
+    final displayName =
+        (localName != null && localName.isNotEmpty) ? localName : 'You';
+
+    return [
+      GroupMember(
+        id: 'guest_${group.id}',
+        groupId: group.id,
+        userId: 'current_user',
+        name: displayName,
+        role: 'Admin',
+      ),
+    ];
   }
 }

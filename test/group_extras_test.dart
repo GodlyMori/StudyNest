@@ -1,16 +1,128 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:study_nest/models/group_member.dart';
 import 'package:study_nest/models/study_group.dart';
 import 'package:study_nest/screens/groups/group_detail_screen.dart';
 import 'package:study_nest/services/group_extras_service.dart';
 import 'package:study_nest/services/group_service.dart';
+import 'package:study_nest/services/network_service.dart';
+import 'package:study_nest/services/supabase_service.dart';
+
+class _ExtrasMockSupabaseClient implements SupabaseClient {
+  final Map<String, List<Map<String, dynamic>>> tables;
+  _ExtrasMockSupabaseClient(this.tables);
+
+  @override
+  SupabaseQueryBuilder from(String table) => _ExtrasMockTableBuilder(tables[table] ?? []);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _ExtrasMockTableBuilder implements SupabaseQueryBuilder {
+  final List<Map<String, dynamic>> rows;
+  _ExtrasMockTableBuilder(this.rows);
+
+  @override
+  PostgrestFilterBuilder<List<Map<String, dynamic>>> select([String? columns]) =>
+      _ExtrasMockFilterBuilder(rows);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _ExtrasMockFilterBuilder implements PostgrestFilterBuilder<List<Map<String, dynamic>>> {
+  final List<Map<String, dynamic>> rows;
+  _ExtrasMockFilterBuilder(this.rows);
+
+  @override
+  PostgrestFilterBuilder<List<Map<String, dynamic>>> eq(String column, Object value) {
+    return _ExtrasMockFilterBuilder(rows.where((r) => r[column] == value).toList());
+  }
+
+  @override
+  PostgrestFilterBuilder<List<Map<String, dynamic>>> inFilter(String column, List values) {
+    final set = values.toSet();
+    return _ExtrasMockFilterBuilder(rows.where((r) => set.contains(r[column])).toList());
+  }
+
+  @override
+  PostgrestTransformBuilder<List<Map<String, dynamic>>> order(
+    String column, {
+    bool ascending = true,
+    bool nullsFirst = false,
+    String? referencedTable,
+  }) =>
+      _ExtrasMockTransformBuilder(rows);
+
+  @override
+  Future<R> then<R>(FutureOr<R> Function(List<Map<String, dynamic>> value) onValue, {Function? onError}) =>
+      Future.value(rows).then(onValue, onError: onError);
+
+  @override
+  Future<List<Map<String, dynamic>>> catchError(Function onError, {bool Function(Object error)? test}) =>
+      Future.value(rows).catchError(onError, test: test);
+
+  @override
+  Stream<List<Map<String, dynamic>>> asStream() => Stream.value(rows);
+
+  @override
+  Future<List<Map<String, dynamic>>> timeout(Duration timeLimit, {FutureOr<List<Map<String, dynamic>>> Function()? onTimeout}) =>
+      Future.value(rows).timeout(timeLimit, onTimeout: onTimeout);
+
+  @override
+  Future<List<Map<String, dynamic>>> whenComplete(FutureOr<void> Function() action) =>
+      Future.value(rows).whenComplete(action);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _ExtrasMockTransformBuilder implements PostgrestTransformBuilder<List<Map<String, dynamic>>> {
+  final List<Map<String, dynamic>> rows;
+  _ExtrasMockTransformBuilder(this.rows);
+
+  @override
+  Future<R> then<R>(FutureOr<R> Function(List<Map<String, dynamic>> value) onValue, {Function? onError}) =>
+      Future.value(rows).then(onValue, onError: onError);
+
+  @override
+  Future<List<Map<String, dynamic>>> catchError(Function onError, {bool Function(Object error)? test}) =>
+      Future.value(rows).catchError(onError, test: test);
+
+  @override
+  Stream<List<Map<String, dynamic>>> asStream() => Stream.value(rows);
+
+  @override
+  Future<List<Map<String, dynamic>>> timeout(Duration timeLimit, {FutureOr<List<Map<String, dynamic>>> Function()? onTimeout}) =>
+      Future.value(rows).timeout(timeLimit, onTimeout: onTimeout);
+
+  @override
+  Future<List<Map<String, dynamic>>> whenComplete(FutureOr<void> Function() action) =>
+      Future.value(rows).whenComplete(action);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     await GroupService.resetToDefaults();
+    SupabaseService.instance.mockClient = null;
+    SupabaseService.instance.mockCurrentUser = null;
+    SupabaseService.instance.initializedForTesting = false;
+    NetworkService.mockIsOnline = null;
+  });
+
+  tearDown(() {
+    SupabaseService.instance.mockClient = null;
+    SupabaseService.instance.mockCurrentUser = null;
+    SupabaseService.instance.initializedForTesting = false;
+    NetworkService.mockIsOnline = null;
   });
 
   group('GroupExtrasService - Leaderboard & Challenges', () {
@@ -112,15 +224,50 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      // Record a real score for Maya
-      await GroupExtrasService.recordMemberScore(userId: 'u1', subject: 'Calculus', score: 90);
+      const groupId = '11111111-1111-4111-8111-111111111111';
+      const user1 = 'user-alpha-1';
+      const user2 = 'user-beta-2';
+
+      SupabaseService.instance.mockClient = _ExtrasMockSupabaseClient({
+        'groups': [
+          {
+            'id': groupId,
+            'name': 'Calculus Crew',
+            'subject': 'Calculus',
+            'description': 'Test group',
+            'created_by': user1,
+            'is_public': true,
+          },
+        ],
+        'group_members': [
+          {'id': 'gm1', 'group_id': groupId, 'user_id': user1, 'role': 'admin'},
+          {'id': 'gm2', 'group_id': groupId, 'user_id': user2, 'role': 'member'},
+        ],
+        'profiles': [
+          {'id': user1, 'display_name': 'Alvin Legarbes'},
+          {'id': user2, 'display_name': 'Sam Rivera'},
+        ],
+        'quiz_scores': [
+          {'user_id': user1, 'score': 90},
+        ],
+      });
+      SupabaseService.instance.mockCurrentUser = const User(
+        id: user1,
+        appMetadata: {},
+        userMetadata: {},
+        aud: 'authenticated',
+        createdAt: '2026-11-01',
+      );
+      SupabaseService.instance.initializedForTesting = true;
+      NetworkService.mockIsOnline = true;
 
       const group = StudyGroup(
-        id: 'group_calc_crew',
+        id: groupId,
         name: 'Calculus Crew',
         subject: 'Calculus',
         description: 'Test group',
-        memberCount: 3,
+        createdBy: user1,
+        memberCount: 2,
         onlineCount: 2,
         isPublic: true,
         isJoined: true,
@@ -137,11 +284,11 @@ void main() {
       expect(find.text('Leaderboard'), findsOneWidget);
       expect(find.byKey(const Key('group_leaderboard_container')), findsOneWidget);
 
-      // Maya Santos has 90% avg (1 quiz)
+      // Alvin has 90% avg (1 quiz)
       expect(find.text('90% avg (1 quiz)'), findsOneWidget);
 
-      // Jonas Reyes and Sofia Cruz have no quizzes yet
-      expect(find.text('No quizzes yet'), findsWidgets);
+      // Sam has no quizzes yet
+      expect(find.text('No quizzes yet'), findsOneWidget);
 
       // Verify Quiz Challenges section and + Challenge button
       expect(find.text('Quiz Challenges'), findsOneWidget);

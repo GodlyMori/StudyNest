@@ -751,11 +751,13 @@ void main() {
     expect(find.byType(GroupDetailScreen), findsOneWidget);
     expect(find.byType(GroupChatScreen), findsNothing);
 
-    // Verify sections per Figma frame 17
+    // Verify sections and real guest member (no hardcoded seed members Maya/Jonas/Sofia)
     expect(find.textContaining('Members'), findsOneWidget);
-    expect(find.text('Maya Santos'), findsOneWidget);
-    expect(find.text('Jonas Reyes'), findsOneWidget);
-    expect(find.text('Sofia Cruz'), findsOneWidget);
+    expect(find.text('You'), findsOneWidget);
+    expect(find.text('Admin'), findsOneWidget);
+    expect(find.text('Maya Santos'), findsNothing);
+    expect(find.text('Jonas Reyes'), findsNothing);
+    expect(find.text('Sofia Cruz'), findsNothing);
     expect(find.text('Shared Materials'), findsOneWidget);
     expect(find.text('Chat Preview'), findsOneWidget);
   });
@@ -852,9 +854,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Verify group title and initial chat messages
+    // Verify group title and empty initial chat state (no seeded messages)
     expect(find.text('Calculus Crew'), findsOneWidget);
-    expect(find.text('Did anyone solve Q4 on the derivative of x²?'), findsOneWidget);
+    expect(find.text('No messages yet — say hello to start the discussion.'), findsOneWidget);
+    expect(find.text('Did anyone solve Q4 on the derivative of x²?'), findsNothing);
 
     // Type a new message
     await tester.enterText(find.byType(TextField), 'Hey team, let\'s practice limits next!');
