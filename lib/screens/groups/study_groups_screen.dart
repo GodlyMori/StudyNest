@@ -447,6 +447,7 @@ class _StudyGroupsScreenState extends State<StudyGroupsScreen> {
                                     borderRadius: BorderRadius.circular(14),
                                   ),
                                   elevation: 0,
+                                  minimumSize: Size.zero,
                                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                                 ),
                                 onPressed: () => _handleJoin(group),

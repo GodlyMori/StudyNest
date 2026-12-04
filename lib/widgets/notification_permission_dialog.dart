@@ -92,6 +92,7 @@ class NotificationPermissionDialog extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
             ),
             elevation: 0,
+            minimumSize: Size.zero,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           ),
           onPressed: () => Navigator.pop(context, true),
