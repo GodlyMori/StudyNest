@@ -370,44 +370,34 @@ class GroupService {
   static Future<List<GroupInvite>> getPendingInvites() async {
     final prefs = await SharedPreferences.getInstance();
     final data = prefs.getString(_invitesKey);
-    List<GroupInvite> result = [];
 
     if (data == null) {
-      // Seed 2 default invites matching Figma frame 23:
-      // Calculus Crew from Maya Santos, and Bio Study Squad from Jonas Reyes
-      result = [
-        GroupInvite(
-          id: 'inv_default_1',
-          groupId: 'group_calc_crew',
-          groupName: 'Calculus Crew',
-          inviterId: 'user_maya',
-          inviterName: 'Maya Santos',
-          inviteeId: 'current_user',
-          status: 'pending',
-          createdAt: DateTime.now().subtract(const Duration(hours: 2)),
-        ),
-        GroupInvite(
-          id: 'inv_default_2',
-          groupId: 'group_bio_squad',
-          groupName: 'Bio Study Squad',
-          inviterId: 'user_jonas',
-          inviterName: 'Jonas Reyes',
-          inviteeId: 'current_user',
-          status: 'pending',
-          createdAt: DateTime.now().subtract(const Duration(hours: 5)),
-        ),
-      ];
-      await prefs.setString(_invitesKey, jsonEncode(result.map((i) => i.toJson()).toList()));
-      return result;
+      return [];
     }
 
     try {
       final list = jsonDecode(data) as List<dynamic>;
-      result = list
+      final parsed = list
           .map((e) => GroupInvite.fromJson(e as Map<String, dynamic>))
-          .where((i) => i.status == 'pending')
           .toList();
-      return result;
+
+      const legacySeedIds = {'inv_default_1', 'inv_default_2'};
+      final cleaned = parsed
+          .where((i) => !legacySeedIds.contains(i.id))
+          .toList();
+
+      if (cleaned.length != parsed.length) {
+        if (cleaned.isEmpty) {
+          await prefs.remove(_invitesKey);
+        } else {
+          await prefs.setString(
+            _invitesKey,
+            jsonEncode(cleaned.map((i) => i.toJson()).toList()),
+          );
+        }
+      }
+
+      return cleaned.where((i) => i.status == 'pending').toList();
     } catch (_) {
       return [];
     }

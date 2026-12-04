@@ -808,6 +808,20 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await GroupService.resetToDefaults();
 
+    // Create 2 real pending invites via GroupService.inviteUser (no hardcoded seed invites)
+    await GroupService.inviteUser(
+      groupId: 'group_history_buffs',
+      groupName: 'History Buffs',
+      inviteeId: 'current_user',
+      inviteeName: 'You',
+    );
+    await GroupService.inviteUser(
+      groupId: 'group_physics_pioneers',
+      groupName: 'Physics Pioneers',
+      inviteeId: 'current_user',
+      inviteeName: 'You',
+    );
+
     await tester.pumpWidget(
       const MaterialApp(
         home: GroupInvitesScreen(),
@@ -815,20 +829,20 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Initially shows pending invites (frame 23: Calculus Crew from Maya Santos, Bio Study Squad from Jonas Reyes)
+    // Shows the 2 real pending invites
     expect(find.text('Group Invites'), findsOneWidget);
-    expect(find.text('Calculus Crew'), findsOneWidget);
-    expect(find.text('Bio Study Squad'), findsOneWidget);
+    expect(find.text('History Buffs'), findsOneWidget);
+    expect(find.text('Physics Pioneers'), findsOneWidget);
 
-    // Tap Accept on Calculus Crew
+    // Tap Accept on History Buffs
     final acceptButtons = find.widgetWithText(ElevatedButton, 'Accept');
     expect(acceptButtons, findsNWidgets(2));
     await tester.tap(acceptButtons.first);
     await tester.pumpAndSettle();
 
-    // Verify Calculus Crew is joined
+    // Verify History Buffs is joined in My Groups
     final myGroups = await GroupService.getMyGroups();
-    expect(myGroups.any((g) => g.name == 'Calculus Crew'), true);
+    expect(myGroups.any((g) => g.name == 'History Buffs'), true);
 
     // Tap Decline on remaining invite
     final declineButton = find.widgetWithText(OutlinedButton, 'Decline');
