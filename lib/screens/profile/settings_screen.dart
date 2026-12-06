@@ -6,7 +6,7 @@ import '../../main.dart';
 import '../../services/notification_service.dart';
 import '../../services/streak_service.dart';
 import '../../services/supabase_service.dart';
-import '../auth/welcome_screen.dart';
+import '../../utils/logout_helper.dart';
 import 'edit_profile_screen.dart';
 import 'change_password_screen.dart';
 import 'delete_account_screen.dart';
@@ -142,39 +142,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _handleLogout() {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Log out of StudyNest?'),
-        content: const Text('Are you sure you want to log out?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-              foregroundColor: Colors.white,
-              minimumSize: Size.zero,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            ),
-            onPressed: () async {
-              Navigator.pop(dialogContext);
-              await SupabaseService.instance.signOut();
-              if (!mounted) return;
-              Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(builder: (context) => const WelcomeScreen()),
-                (route) => false,
-              );
-            },
-            child: const Text('Log out'),
-          ),
-        ],
-      ),
-    );
+    confirmAndLogout(context);
   }
 
   @override
@@ -433,6 +401,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 DropdownMenuItem(value: 1, child: Text('1 quiz', style: TextStyle(color: context.textColor))),
                 DropdownMenuItem(value: 2, child: Text('2 quizzes', style: TextStyle(color: context.textColor))),
                 DropdownMenuItem(value: 3, child: Text('3 quizzes', style: TextStyle(color: context.textColor))),
+                DropdownMenuItem(value: 4, child: Text('4 quizzes', style: TextStyle(color: context.textColor))),
                 DropdownMenuItem(value: 5, child: Text('5 quizzes', style: TextStyle(color: context.textColor))),
               ],
               onChanged: (newGoal) async {

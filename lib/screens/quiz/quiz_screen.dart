@@ -213,7 +213,7 @@ class _QuizScreenState extends State<QuizScreen> {
 
   late int _targetTotalQuestions;
 
-  // Countdown timer: 04:32 (272 seconds)
+  // Countdown timer: 04:32 (272s) for 10-question quizzes; ~03:38 (218s) for 8-question diagnostics.
   Timer? _countdownTimer;
   int _secondsRemaining = 272;
   bool _isFinishing = false;
@@ -590,6 +590,41 @@ class _QuizScreenState extends State<QuizScreen> {
     }
   }
 
+  Future<void> _confirmAndLeaveQuiz() async {
+    final shouldLeave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Leave Quiz?'),
+        content: const Text(
+          'Leave the quiz? Your progress on this attempt will be lost.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Stay'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+              minimumSize: Size.zero,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Leave'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldLeave == true && mounted) {
+      _countdownTimer?.cancel();
+      setState(() => _isFinishing = true);
+      Navigator.pop(context);
+    }
+  }
+
   Future<void> _finishQuiz() async {
     if (_isFinishing) return;
     _isFinishing = true;
@@ -720,23 +755,30 @@ class _QuizScreenState extends State<QuizScreen> {
     final progress = (_currentQuestionIndex + 1) / totalDisplay;
     final isLastQuestion = (_currentQuestionIndex + 1 == totalDisplay);
 
-    return Scaffold(
-      backgroundColor: context.scaffoldBackgroundColor,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Top Back button & Owl Mascot
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Semantics(
-                    button: true,
-                    label: 'Leave quiz',
-                    child: GestureDetector(
-                      onTap: () => Navigator.pop(context),
+    return PopScope(
+      canPop: _isFinishing,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _confirmAndLeaveQuiz();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: context.scaffoldBackgroundColor,
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Top Back button & Owl Mascot
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Semantics(
+                      button: true,
+                      label: 'Leave quiz',
+                      child: GestureDetector(
+                        onTap: _confirmAndLeaveQuiz,
                       child: Row(
                         children: [
                           const Icon(Icons.arrow_back, size: 16, color: AppColors.textSecondary),
@@ -1052,25 +1094,40 @@ class _QuizScreenState extends State<QuizScreen> {
                   label: 'Ask Owl for a Hint',
                   excludeSemantics: true,
                   child: OutlinedButton(
+                    key: const Key('quiz_hint_button'),
                     style: OutlinedButton.styleFrom(
-                      backgroundColor: context.isDark ? context.cardColor : AppColors.accentLight,
-                      side: BorderSide(color: AppColors.accent.withOpacity(0.4)),
+                      backgroundColor: _isAnswered
+                          ? context.surfaceMutedColor
+                          : (context.isDark ? context.cardColor : AppColors.accentLight),
+                      side: BorderSide(
+                        color: _isAnswered
+                            ? context.borderColor
+                            : AppColors.accent.withOpacity(0.4),
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-                    onPressed: _showOwlHintDialog,
+                    onPressed: _isAnswered ? null : _showOwlHintDialog,
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(Icons.lightbulb_outline, color: AppColors.accentDark, size: 20),
+                        Icon(
+                          Icons.lightbulb_outline,
+                          color: _isAnswered
+                              ? context.textSecondaryColor
+                              : AppColors.accentDark,
+                          size: 20,
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           'Ask Owl for a Hint',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
-                            color: context.textColor,
+                            color: _isAnswered
+                                ? context.textSecondaryColor
+                                : context.textColor,
                           ),
                         ),
                       ],
@@ -1083,6 +1140,7 @@ class _QuizScreenState extends State<QuizScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

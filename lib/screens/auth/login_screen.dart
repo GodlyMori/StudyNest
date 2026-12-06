@@ -67,21 +67,34 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      if (SupabaseService.instance.isInitialized) {
-        await SupabaseService.instance.signIn(
-          email: email,
-          password: password,
-        );
-        final uid = SupabaseService.instance.currentUser?.id;
-        if (uid != null) {
-          await FlashcardService.migrateGuestFlashcards(uid);
-        }
-        await AttemptSyncService.logger.syncOutbox();
-        await MasteryService.loadOrRebuildMasteries();
-      } else {
-        // If Supabase not connected yet, fail to prevent fake logins
-        throw const AuthException('Supabase is not initialized or invalid credentials');
+      if (!SupabaseService.instance.isInitialized) {
+        if (!mounted) return;
+        setState(() {
+          _errorMessage =
+              'Authentication service is not configured. Check Supabase keys.';
+        });
+        return;
       }
+
+      if (!await NetworkService.isOnline()) {
+        if (!mounted) return;
+        setState(() {
+          _errorMessage =
+              'No internet connection. Check your network and try again.';
+        });
+        return;
+      }
+
+      await SupabaseService.instance.signIn(
+        email: email,
+        password: password,
+      );
+      final uid = SupabaseService.instance.currentUser?.id;
+      if (uid != null) {
+        await FlashcardService.migrateGuestFlashcards(uid);
+      }
+      await AttemptSyncService.logger.syncOutbox();
+      await MasteryService.loadOrRebuildMasteries();
 
       if (!mounted) return;
       Navigator.pushAndRemoveUntil(
@@ -89,15 +102,36 @@ class _LoginScreenState extends State<LoginScreen> {
         MaterialPageRoute(builder: (context) => const MainNavigationScreen()),
         (route) => false,
       );
-    } on AuthException catch (_) {
+    } on AuthException catch (e) {
       if (!mounted) return;
+      final lowerMsg = e.message.toLowerCase();
+      final isNetworkError = lowerMsg.contains('socketexception') ||
+          lowerMsg.contains('failed host lookup') ||
+          lowerMsg.contains('connection') ||
+          lowerMsg.contains('network');
       setState(() {
-        _errorMessage = 'Incorrect email or password. Try again.';
+        _errorMessage = isNetworkError
+            ? 'No internet connection. Check your network and try again.'
+            : 'Incorrect email or password. Try again.';
       });
-    } catch (_) {
+    } on StateError catch (_) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = 'Incorrect email or password. Try again.';
+        _errorMessage =
+            'Authentication service is not configured. Check Supabase keys.';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      final lower = e.toString().toLowerCase();
+      final isNetworkError = lower.contains('socketexception') ||
+          lower.contains('failed host lookup') ||
+          lower.contains('clientexception') ||
+          lower.contains('network') ||
+          lower.contains('timed out');
+      setState(() {
+        _errorMessage = isNetworkError
+            ? 'No internet connection. Check your network and try again.'
+            : 'Unable to sign in right now. Please try again.';
       });
     } finally {
       if (mounted) {

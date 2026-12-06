@@ -18,6 +18,7 @@ import 'package:study_nest/utils/auth_validators.dart';
 class _FakeGoTrueClient implements GoTrueClient {
   AuthResponse? nextSignUpResponse;
   Exception? signUpError;
+  Exception? signInError;
   Exception? resetPasswordError;
   final List<String> resetPasswordEmails = [];
   int signUpCallCount = 0;
@@ -40,6 +41,19 @@ class _FakeGoTrueClient implements GoTrueClient {
       throw signUpError!;
     }
     return nextSignUpResponse ?? AuthResponse();
+  }
+
+  @override
+  Future<AuthResponse> signInWithPassword({
+    String? email,
+    String? phone,
+    required String password,
+    String? captchaToken,
+  }) async {
+    if (signInError != null) {
+      throw signInError!;
+    }
+    return AuthResponse();
   }
 
   @override
@@ -433,6 +447,10 @@ void main() {
         expect(find.text('Please enter a valid email address.'), findsOneWidget);
 
         // Valid format + wrong password still returns generic auth error
+        final fakeAuth = _FakeGoTrueClient()
+          ..signInError = const AuthException('Invalid login credentials');
+        SupabaseService.instance.mockClient = _FakeSupabaseClient(auth: fakeAuth);
+        SupabaseService.instance.initializedForTesting = true;
         await tester.enterText(fields.at(0), 'user@example.com');
         await tester.enterText(fields.at(1), 'wrongpass');
         await tester.tap(find.widgetWithText(ElevatedButton, 'Log In'));

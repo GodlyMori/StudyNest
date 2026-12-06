@@ -129,11 +129,10 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
           _localMaterial = local;
           _savedLocation = location;
         });
-        final locationMsg = location != null && location.isNotEmpty ? ' • Saved to $location' : '';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Saved for offline$locationMsg'),
-            duration: const Duration(seconds: 3),
+          const SnackBar(
+            content: Text('Saved for offline reading'),
+            duration: Duration(seconds: 3),
             backgroundColor: AppColors.success,
           ),
         );
@@ -275,13 +274,13 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
                               onPressed: _toggleDownload,
                               icon: Icon(
                                 _isDownloaded
-                                    ? Icons.check_circle_outline
+                                    ? Icons.delete_outline
                                     : Icons.download_rounded,
                                 size: 18,
                               ),
                               label: Text(
                                 _isDownloaded
-                                    ? 'Saved for offline • Tap to remove'
+                                    ? 'Remove download'
                                     : 'Save for Offline Reading',
                               ),
                               style: ElevatedButton.styleFrom(

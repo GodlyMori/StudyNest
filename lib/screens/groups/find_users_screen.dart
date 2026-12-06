@@ -45,8 +45,22 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
     _selectedGroupName = widget.groupName;
     if (!_hasSelectedGroup) {
       _loadMyGroups();
+    } else {
+      _loadPendingInvitedUsers();
     }
     _loadInitialUsers();
+  }
+
+  Future<void> _loadPendingInvitedUsers([String? groupIdOverride]) async {
+    final gId = (groupIdOverride ?? _selectedGroupId)?.trim() ?? '';
+    if (gId.isEmpty) return;
+    final invitedIds = await GroupService.getPendingInvitedUserIdsForGroup(gId);
+    if (!mounted) return;
+    setState(() {
+      _invitedUserIds
+        ..clear()
+        ..addAll(invitedIds);
+    });
   }
 
   Future<void> _loadMyGroups() async {
@@ -78,6 +92,9 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
   }
 
   void _onSearchChanged(String query) {
+    // Rebuild immediately so the clear-search icon appears without waiting for
+    // the debounced search query rebuild.
+    setState(() {});
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () {
       _performSearch(query);
@@ -233,6 +250,7 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
                         button: true,
                         label: 'Clear search',
                         child: GestureDetector(
+                          key: const Key('find_users_clear_search_button'),
                           onTap: _clearSearch,
                           child: const Padding(
                             padding: EdgeInsets.all(4.0),
@@ -302,6 +320,7 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
                             _selectedGroupName = picked.name;
                             _invitedUserIds.clear();
                           });
+                          _loadPendingInvitedUsers(picked.id);
                         },
                       ),
               ),

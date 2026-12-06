@@ -692,6 +692,51 @@ class GroupService {
     return result;
   }
 
+  /// Returns pending invitee user IDs for [groupId] using Supabase as source
+  /// of truth when signed in and falling back to local cache offline / guest.
+  static Future<Set<String>> getPendingInvitedUserIdsForGroup(
+    String groupId,
+  ) async {
+    final gId = groupId.trim();
+    if (gId.isEmpty) return <String>{};
+
+    final user = SupabaseService.instance.currentUser;
+    final isSignedIn = SupabaseService.instance.isInitialized && user != null;
+
+    if (isSignedIn) {
+      try {
+        final rows = await SupabaseService.instance.client
+            .from('group_invites')
+            .select('invitee_id')
+            .eq('group_id', gId)
+            .eq('status', 'pending');
+        return (rows as List)
+            .map((r) => (r as Map)['invitee_id']?.toString() ?? '')
+            .where((id) => id.isNotEmpty)
+            .toSet();
+      } catch (e) {
+        debugPrint('Supabase getPendingInvitedUserIdsForGroup note: $e');
+      }
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    final data = prefs.getString(_invitesKey);
+    if (data == null || data.isEmpty) return <String>{};
+    try {
+      final list = jsonDecode(data) as List;
+      return list
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .where((e) =>
+              e['group_id'] == gId &&
+              (e['status'] ?? 'pending') == 'pending')
+          .map((e) => e['invitee_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet();
+    } catch (_) {
+      return <String>{};
+    }
+  }
+
   /// Send an invite to a user for a group
   static Future<void> inviteUser({
     required String groupId,

@@ -252,8 +252,7 @@ class _RecommendationsHubScreenState extends State<RecommendationsHubScreen> {
                   const SizedBox(height: 4),
                   Text(
                     item.reason!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    softWrap: true,
                     style: const TextStyle(
                       fontSize: 12,
                       color: AppColors.textSecondary,

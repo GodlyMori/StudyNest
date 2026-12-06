@@ -233,7 +233,7 @@ class RecommendationEngine {
         topic: m.topic,
         subject: m.subject,
         priority: priorityForMastery(m.mastery),
-        timeEstimate: _estimateTime(m.topic),
+        timeEstimate: estimateTime(m.topic, topicAttempts: topicAttempts),
         wrongCount: wrongCounts[key] ?? 0,
         lastAttempt: m.updatedAt,
         mastery: m.mastery,
@@ -306,7 +306,7 @@ class RecommendationEngine {
         topic: topic,
         subject: subject,
         priority: priority,
-        timeEstimate: _estimateTime(topic),
+        timeEstimate: estimateTime(topic),
         wrongCount: wrong,
         lastAttempt: date,
       ));
@@ -315,13 +315,30 @@ class RecommendationEngine {
     return ranked;
   }
 
-  static String _estimateTime(String topic) {
-    final lower = topic.toLowerCase();
-    if (lower.contains('derivative') || lower.contains('integral')) return '8 min';
-    if (lower.contains('force') || lower.contains('mechanic')) return '6 min';
-    if (lower.contains('world') || lower.contains('war')) return '10 min';
-    if (lower.contains('cell') || lower.contains('genetics')) return '7 min';
-    return '5 min';
+  /// Estimates review duration from median recorded per-question [timeTakenMs]
+  /// when real attempt data exists, otherwise returns a clearly labelled
+  /// fallback (`~5 min`) rather than guessing from topic keywords.
+  static String estimateTime(
+    String topic, {
+    List<QuestionAttempt> topicAttempts = const [],
+    int targetQuestions = 5,
+  }) {
+    final durationsMs = topicAttempts
+        .map((a) => a.timeTakenMs)
+        .where((ms) => ms > 0)
+        .toList()
+      ..sort();
+    if (durationsMs.isEmpty) {
+      return '~5 min';
+    }
+
+    final mid = durationsMs.length ~/ 2;
+    final medianMs = durationsMs.length.isOdd
+        ? durationsMs[mid]
+        : ((durationsMs[mid - 1] + durationsMs[mid]) / 2).round();
+    final estimatedTotalMs = medianMs * targetQuestions;
+    final minutes = (estimatedTotalMs / 60000).ceil().clamp(1, 60);
+    return '$minutes min';
   }
 
   static Future<Map<String, Map<String, dynamic>>> _loadRawStats(

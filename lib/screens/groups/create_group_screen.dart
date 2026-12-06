@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
+import '../../data/quiz_questions.dart';
 import '../../services/group_service.dart';
 import 'group_detail_screen.dart';
 
@@ -11,16 +12,29 @@ class CreateGroupScreen extends StatefulWidget {
 }
 
 class _CreateGroupScreenState extends State<CreateGroupScreen> {
+  static const String _customSubjectOption = 'Custom…';
   final _nameController = TextEditingController();
   final _descriptionController = TextEditingController();
-  String _selectedSubject = 'Calculus';
-  final List<String> _subjects = ['Calculus', 'Biology', 'History', 'Physics'];
+  final _customSubjectController = TextEditingController();
+  late final List<String> _subjects;
+  late String _selectedSubject;
   bool _isCreating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _subjects = [
+      ...QuizQuestionBank.getGroupSubjectOptions(includeDiagnostic: true),
+      _customSubjectOption,
+    ];
+    _selectedSubject = _subjects.first;
+  }
 
   @override
   void dispose() {
     _nameController.dispose();
     _descriptionController.dispose();
+    _customSubjectController.dispose();
     super.dispose();
   }
 
@@ -36,12 +50,25 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
       return;
     }
 
+    final resolvedSubject = _selectedSubject == _customSubjectOption
+        ? _customSubjectController.text.trim()
+        : _selectedSubject;
+    if (resolvedSubject.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter a custom subject'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
     setState(() => _isCreating = true);
 
     try {
       final newGroup = await GroupService.createGroup(
         name: name,
-        subject: _selectedSubject,
+        subject: resolvedSubject,
         description: _descriptionController.text.trim(),
       );
 
@@ -194,6 +221,35 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                   ),
                 ),
               ),
+
+              if (_selectedSubject == _customSubjectOption) ...[
+                const SizedBox(height: 12),
+                Container(
+                  decoration: BoxDecoration(
+                    color: context.cardColor,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: context.borderColor),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: TextField(
+                    key: const Key('create_group_custom_subject_field'),
+                    controller: _customSubjectController,
+                    decoration: const InputDecoration(
+                      labelText: 'Custom Subject',
+                      hintText: 'e.g. Organic Chemistry',
+                      hintStyle: TextStyle(
+                        fontSize: 14,
+                        color: AppColors.textSecondary,
+                      ),
+                      border: InputBorder.none,
+                    ),
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: context.textColor,
+                    ),
+                  ),
+                ),
+              ],
 
               const SizedBox(height: 20),
 

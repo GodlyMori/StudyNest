@@ -240,18 +240,22 @@ class _MakeFlashcardsScreenState extends State<MakeFlashcardsScreen> {
                           controller: draft.frontController,
                           enabled: draft.isSelected,
                           onChanged: (_) => setState(() {}),
+                          style: TextStyle(color: context.textColor),
                           decoration: InputDecoration(
                             labelText: 'Front (Prompt / Term / Formula)',
-                            labelStyle: const TextStyle(fontSize: 13),
+                            labelStyle: TextStyle(
+                              fontSize: 13,
+                              color: context.textSecondaryColor,
+                            ),
                             filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
+                            fillColor: context.surfaceMutedColor,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: AppColors.border),
+                              borderSide: BorderSide(color: context.borderColor),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: AppColors.border),
+                              borderSide: BorderSide(color: context.borderColor),
                             ),
                           ),
                           maxLines: null,
@@ -261,18 +265,22 @@ class _MakeFlashcardsScreenState extends State<MakeFlashcardsScreen> {
                           controller: draft.backController,
                           enabled: draft.isSelected,
                           onChanged: (_) => setState(() {}),
+                          style: TextStyle(color: context.textColor),
                           decoration: InputDecoration(
                             labelText: 'Back (Definition / Answer / Value)',
-                            labelStyle: const TextStyle(fontSize: 13),
+                            labelStyle: TextStyle(
+                              fontSize: 13,
+                              color: context.textSecondaryColor,
+                            ),
                             filled: true,
-                            fillColor: const Color(0xFFF8FAFC),
+                            fillColor: context.surfaceMutedColor,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: AppColors.border),
+                              borderSide: BorderSide(color: context.borderColor),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(10),
-                              borderSide: const BorderSide(color: AppColors.border),
+                              borderSide: BorderSide(color: context.borderColor),
                             ),
                           ),
                           maxLines: null,

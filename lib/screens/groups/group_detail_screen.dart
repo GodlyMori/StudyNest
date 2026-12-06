@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
+import '../../data/quiz_questions.dart';
 import '../../models/group_challenge.dart';
 import '../../models/study_group.dart';
 import '../../models/group_member.dart';
@@ -208,21 +209,28 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   }
 
   void _showCreateChallengeDialog() {
-    String selectedSubject = ['Calculus', 'Biology', 'History', 'Physics']
-            .contains(_group.subject)
+    final bankSubjects =
+        QuizQuestionBank.getGroupSubjectOptions(includeDiagnostic: true);
+    String selectedSubject = bankSubjects.contains(_group.subject)
         ? _group.subject
-        : 'Calculus';
+        : bankSubjects.first;
     int selectedCount = 5;
 
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: context.cardColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (context) => StatefulBuilder(
-        builder: (context, setModalState) => Padding(
-          padding: const EdgeInsets.all(20.0),
+        builder: (context, setModalState) => SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            20.0,
+            20.0,
+            20.0,
+            20.0 + MediaQuery.of(context).viewInsets.bottom,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -248,12 +256,17 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 ),
-                items: [
-                  DropdownMenuItem(value: 'Calculus', child: Text('Calculus', style: TextStyle(color: context.textColor))),
-                  DropdownMenuItem(value: 'Biology', child: Text('Biology', style: TextStyle(color: context.textColor))),
-                  DropdownMenuItem(value: 'History', child: Text('History', style: TextStyle(color: context.textColor))),
-                  DropdownMenuItem(value: 'Physics', child: Text('Physics', style: TextStyle(color: context.textColor))),
-                ],
+                items: bankSubjects
+                    .map(
+                      (s) => DropdownMenuItem(
+                        value: s,
+                        child: Text(
+                          s,
+                          style: TextStyle(color: context.textColor),
+                        ),
+                      ),
+                    )
+                    .toList(),
                 onChanged: (val) {
                   if (val != null) {
                     setModalState(() => selectedSubject = val);
@@ -681,7 +694,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                           // Join or Open Chat button
                           SizedBox(
                             width: double.infinity,
-                            height: 48,
+                            height: 52,
                             child: Semantics(
                               button: true,
                               label: _group.isJoined ? 'Open Group Chat' : 'Join Group',

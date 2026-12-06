@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_assets.dart';
@@ -206,43 +207,45 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
 
               const SizedBox(height: 24),
 
-              // Circular score display
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  Container(
-                    width: 120,
-                    height: 120,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.accent,
-                        width: 8,
+              // Proportional circular score ring
+              SizedBox(
+                width: 120,
+                height: 120,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    CustomPaint(
+                      key: const Key('score_ring_paint'),
+                      size: const Size(120, 120),
+                      painter: ScoreArcPainter(
+                        fraction: widget.score.clamp(0, 100) / 100.0,
+                        trackColor: context.borderColor,
+                        progressColor: AppColors.accent,
                       ),
                     ),
-                  ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '${widget.score}%',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                          color: context.textColor,
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${widget.score}%',
+                          style: TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.bold,
+                            color: context.textColor,
+                          ),
                         ),
-                      ),
-                      Text(
-                        widget.grade,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textSecondary,
+                        Text(
+                          widget.grade,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
 
               const SizedBox(height: 24),
@@ -620,5 +623,59 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
         ],
       ),
     );
+  }
+}
+
+/// Draws a circular background track and a proportional clockwise score arc.
+class ScoreArcPainter extends CustomPainter {
+  final double fraction;
+  final Color trackColor;
+  final Color progressColor;
+  final double strokeWidth;
+
+  const ScoreArcPainter({
+    required this.fraction,
+    required this.trackColor,
+    required this.progressColor,
+    this.strokeWidth = 8.0,
+  });
+
+  double get sweepAngle => 2 * math.pi * fraction.clamp(0.0, 1.0);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (math.min(size.width, size.height) - strokeWidth) / 2;
+    if (radius <= 0) return;
+
+    final trackPaint = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+    canvas.drawCircle(center, radius, trackPaint);
+
+    final sweep = sweepAngle;
+    if (sweep <= 0) return;
+
+    final arcPaint = Paint()
+      ..color = progressColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      -math.pi / 2,
+      sweep,
+      false,
+      arcPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant ScoreArcPainter oldDelegate) {
+    return oldDelegate.fraction != fraction ||
+        oldDelegate.trackColor != trackColor ||
+        oldDelegate.progressColor != progressColor ||
+        oldDelegate.strokeWidth != strokeWidth;
   }
 }

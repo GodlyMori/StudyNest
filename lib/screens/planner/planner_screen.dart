@@ -601,7 +601,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
                           vertical: 12,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: context.cardColor,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: AppColors.accent.withOpacity(0.5),
@@ -615,18 +615,18 @@ class _PlannerScreenState extends State<PlannerScreen> {
                                 children: [
                                   Text(
                                     '${review.subject} — ${review.topic}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w600,
-                                      color: AppColors.textDark,
+                                      color: context.textColor,
                                     ),
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     'Mastery $masteryPct% • Review due (interval ${review.intervalDays}d)',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
-                                      color: AppColors.textSecondary,
+                                      color: context.textSecondaryColor,
                                     ),
                                   ),
                                 ],

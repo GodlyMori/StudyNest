@@ -1536,12 +1536,41 @@ class QuizQuestionBank {
     'Physics',
   ];
 
+  /// Optional extra questions/subjects injected in tests to verify dynamic
+  /// question-bank subject discovery across Group & Challenge dialogs.
+  static List<String>? debugExtraSubjects;
+
   static List<QuizQuestion> get allQuestions => [
         ...calculusQuestions,
         ...biologyQuestions,
         ...historyQuestions,
         ...physicsQuestions,
       ];
+
+  /// Returns the distinct subjects present in the question bank (plus any
+  /// additional playable bank modes such as `'Diagnostic'`).
+  static List<String> getGroupSubjectOptions({bool includeDiagnostic = false}) {
+    final seen = <String>{};
+    final result = <String>[];
+    for (final q in allQuestions) {
+      final s = q.subject.trim();
+      if (s.isNotEmpty && seen.add(s)) {
+        result.add(s);
+      }
+    }
+    if (debugExtraSubjects != null) {
+      for (final s in debugExtraSubjects!) {
+        final trimmed = s.trim();
+        if (trimmed.isNotEmpty && seen.add(trimmed)) {
+          result.add(trimmed);
+        }
+      }
+    }
+    if (includeDiagnostic && seen.add('Diagnostic')) {
+      result.add('Diagnostic');
+    }
+    return result;
+  }
 
   static List<QuizQuestion> getQuestionsForSubject(String subject) {
     final normalized = subject.trim().toLowerCase();

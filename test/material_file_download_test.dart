@@ -158,7 +158,7 @@ void main() {
       expect(find.text('Saved to $savedPath'), findsOneWidget);
     });
 
-    testWidgets('Downloading from MaterialsScreen shows SnackBar with Saved to location', (WidgetTester tester) async {
+    testWidgets('Downloading from MaterialsScreen shows honest Saved for offline SnackBar without internal file path', (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: MaterialsScreen(),
@@ -175,7 +175,8 @@ void main() {
 
       final location = await MaterialDownloadService.getSavedLocation('mat_derivatives');
       expect(location, isNotNull);
-      expect(find.text('Saved for offline • Saved to $location'), findsOneWidget);
+      expect(find.text('Saved for offline reading'), findsOneWidget);
+      expect(find.textContaining('Saved to $location'), findsNothing);
 
       await tester.pumpAndSettle(); // Settle SnackBar
     });

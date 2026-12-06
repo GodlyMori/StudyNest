@@ -272,8 +272,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 8 min (Derivatives) + 6 min (Mechanics) = 2 topics, 14 minutes total.
-        expect(find.text('2 topics, 14 minutes total.'), findsOneWidget);
+        // With no recorded attempt durations, both topics fall back to ~5 min -> 2 topics, 10 minutes total.
+        expect(find.text('2 topics, 10 minutes total.'), findsOneWidget);
         // 'Derivatives' appeared in focusTopics so it is excluded from Strengths
         expect(find.text('Strengths • Integrals'), findsOneWidget);
         expect(find.text('Focus • Derivatives, Limits'), findsOneWidget);

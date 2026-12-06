@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
+import '../../ml/sm2_scheduler.dart';
 import '../../models/flashcard.dart';
 import '../../services/flashcard_service.dart';
 
@@ -73,6 +74,16 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
       _currentIndex = 0;
       _isFlipped = false;
     });
+  }
+
+  String _intervalSubLabel(Flashcard card, int quality) {
+    final next = Sm2Scheduler.scheduleNext(
+      ease: card.ease,
+      intervalDays: card.intervalDays,
+      repetitions: card.repetitions,
+      quality: quality,
+    );
+    return '+${next.intervalDays}d';
   }
 
   Future<void> _score(int quality) async {
@@ -318,21 +329,21 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
                       children: [
                         _buildGradeButton(
                           label: 'Blackout',
-                          sub: 'Reset',
+                          sub: _intervalSubLabel(card, 0),
                           quality: 0,
                           color: AppColors.error,
                         ),
                         const SizedBox(width: 8),
                         _buildGradeButton(
                           label: 'Again',
-                          sub: 'Retry',
+                          sub: _intervalSubLabel(card, 1),
                           quality: 1,
                           color: AppColors.error,
                         ),
                         const SizedBox(width: 8),
                         _buildGradeButton(
                           label: 'Almost',
-                          sub: 'Review',
+                          sub: _intervalSubLabel(card, 2),
                           quality: 2,
                           color: AppColors.warning,
                         ),
@@ -343,21 +354,21 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
                       children: [
                         _buildGradeButton(
                           label: 'Hard',
-                          sub: '+1d',
+                          sub: _intervalSubLabel(card, 3),
                           quality: 3,
                           color: AppColors.warning,
                         ),
                         const SizedBox(width: 8),
                         _buildGradeButton(
                           label: 'Good',
-                          sub: 'Normal',
+                          sub: _intervalSubLabel(card, 4),
                           quality: 4,
                           color: AppColors.accent,
                         ),
                         const SizedBox(width: 8),
                         _buildGradeButton(
                           label: 'Easy',
-                          sub: 'Longer',
+                          sub: _intervalSubLabel(card, 5),
                           quality: 5,
                           color: AppColors.success,
                         ),

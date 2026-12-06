@@ -8,9 +8,6 @@ class AppColors {
   static const Color accentDark = Color(0xFFD97706);
   static const Color accentLight = Color(0xFFFFFBEB); // Amber tint for cards/answers
 
-  // Backward-compatibility alias
-  static const Color primaryLight = Color(0xFFFFFBEB);
-
   // Dark Auth & Owl Backgrounds
   static const Color backgroundDark = Color(0xFF1E293B); // Slate 800
   static const Color surfaceDark = Color(0xFF26364F);     // Dark card surface

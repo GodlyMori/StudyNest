@@ -327,6 +327,38 @@ class _AddStudySessionScreenState extends State<AddStudySessionScreen> {
       return;
     }
 
+    final normalizedDate = StudySession.normalizeDate(_selectedDate);
+    final normalizedToday = StudySession.normalizeDate(DateTime.now());
+    if (normalizedDate.isBefore(normalizedToday)) {
+      final confirmPast = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Text('Past Date Selected'),
+          content: const Text(
+            'This date is in the past — schedule anyway?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.accent,
+                foregroundColor: AppColors.textDark,
+                minimumSize: Size.zero,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Schedule Anyway'),
+            ),
+          ],
+        ),
+      );
+      if (confirmPast != true || !mounted) return;
+    }
+
     final dayName = _getDayName(_selectedDate);
     final status = _isEditing
         ? (_isDone

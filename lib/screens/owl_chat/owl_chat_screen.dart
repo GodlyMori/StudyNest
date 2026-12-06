@@ -5,7 +5,13 @@ import '../../services/owl_chat_service.dart';
 
 class OwlChatScreen extends StatefulWidget {
   final OwlStudentData? initialData;
-  const OwlChatScreen({super.key, this.initialData});
+  final Future<OwlStudentData> Function()? dataLoader;
+
+  const OwlChatScreen({
+    super.key,
+    this.initialData,
+    this.dataLoader,
+  });
 
   @override
   State<OwlChatScreen> createState() => _OwlChatScreenState();
@@ -15,6 +21,8 @@ class _OwlChatScreenState extends State<OwlChatScreen> {
   final _controller = TextEditingController();
   final List<Map<String, dynamic>> _messages = [];
   OwlStudentData? _studentData;
+  bool _greetingLoaded = false;
+  bool _isTyping = false;
 
   static const List<String> _suggestions = [
     'What should I study next?',
@@ -31,13 +39,19 @@ class _OwlChatScreenState extends State<OwlChatScreen> {
         'isOwl': true,
         'text': OwlChatService.buildGreeting(widget.initialData!),
       });
+      _greetingLoaded = true;
     } else {
       _loadInitialData();
     }
   }
 
+  Future<OwlStudentData> _fetchData() {
+    return (widget.dataLoader ?? OwlChatService.loadStudentData)();
+  }
+
   Future<void> _loadInitialData() async {
-    final data = await OwlChatService.loadStudentData();
+    _isTyping = true;
+    final data = await _fetchData();
     if (!mounted) return;
     setState(() {
       _studentData = data;
@@ -45,10 +59,12 @@ class _OwlChatScreenState extends State<OwlChatScreen> {
         'isOwl': true,
         'text': OwlChatService.buildGreeting(data),
       });
+      _greetingLoaded = true;
+      _isTyping = false;
     });
   }
 
-  void _sendMessage(String text) async {
+  Future<void> _sendMessage(String text) async {
     final query = text.trim();
     if (query.isEmpty) return;
 
@@ -58,18 +74,17 @@ class _OwlChatScreenState extends State<OwlChatScreen> {
         'text': query,
       });
       _controller.clear();
+      _isTyping = true;
     });
 
-    // Real async data load
-    final data = _studentData ?? await OwlChatService.loadStudentData();
+    // Real async data load — no artificial Future.delayed pause
+    final data = _studentData ?? await _fetchData();
     _studentData = data;
-
-    // Small async pause for chat rhythm
-    await Future.delayed(const Duration(milliseconds: 300));
     if (!mounted) return;
 
     final reply = OwlChatService.computeReply(query, data);
     setState(() {
+      _isTyping = false;
       _messages.add({
         'isOwl': true,
         'text': reply,
@@ -184,48 +199,89 @@ class _OwlChatScreenState extends State<OwlChatScreen> {
                     }
                   }),
 
-                  const SizedBox(height: 16),
-
-                  // Quick Suggestion Chips
-                  const Text(
-                    'Quick prompts',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  ..._suggestions.map((suggestion) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8.0),
-                      child: Semantics(
-                        button: true,
-                        label: 'Ask Owl: $suggestion',
-                        child: GestureDetector(
-                          onTap: () => _sendMessage(suggestion),
-                          child: Container(
-                            width: double.infinity,
-                            height: 42,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF334155),
-                              borderRadius: BorderRadius.circular(21),
+                  if (_isTyping)
+                    Align(
+                      key: const Key('owl_typing_indicator'),
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.accentDark,
+                              ),
                             ),
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              suggestion,
-                              style: const TextStyle(
+                            SizedBox(width: 10),
+                            Text(
+                              'Owl is thinking…',
+                              style: TextStyle(
                                 fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.white,
+                                fontStyle: FontStyle.italic,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                  if (_greetingLoaded) ...[
+                    const SizedBox(height: 16),
+
+                    // Quick Suggestion Chips (only after greeting is loaded)
+                    const Text(
+                      'Quick prompts',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    ..._suggestions.map((suggestion) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8.0),
+                        child: Semantics(
+                          button: true,
+                          label: 'Ask Owl: $suggestion',
+                          child: GestureDetector(
+                            onTap: () => _sendMessage(suggestion),
+                            child: Container(
+                              width: double.infinity,
+                              height: 42,
+                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF334155),
+                                borderRadius: BorderRadius.circular(21),
+                              ),
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                suggestion,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  }),
+                      );
+                    }),
+                  ],
                 ],
               ),
             ),

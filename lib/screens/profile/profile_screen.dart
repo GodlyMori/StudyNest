@@ -12,7 +12,7 @@ import '../../services/supabase_service.dart';
 import '../../services/guest_score_service.dart';
 import '../../widgets/empty_state_view.dart';
 import '../../widgets/topic_trend_line.dart';
-import '../auth/welcome_screen.dart';
+import '../../utils/logout_helper.dart';
 import 'settings_screen.dart';
 import '../quiz/quiz_screen.dart';
 import '../quiz/topics_quizzes_screen.dart';
@@ -135,39 +135,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _confirmLogout() {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Log out of StudyNest?'),
-        content: const Text('Are you sure you want to log out?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-              foregroundColor: Colors.white,
-              minimumSize: Size.zero,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            ),
-            onPressed: () async {
-              Navigator.pop(dialogContext);
-              await SupabaseService.instance.signOut();
-              if (!mounted) return;
-              Navigator.pushAndRemoveUntil(
-                context,
-                MaterialPageRoute(builder: (context) => const WelcomeScreen()),
-                (route) => false,
-              );
-            },
-            child: const Text('Log out'),
-          ),
-        ],
-      ),
-    );
+    confirmAndLogout(context);
   }
 
   @override
@@ -260,13 +228,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          '${_streakData?.currentStreak ?? 0}-Day Streak • Active Goal',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.success,
-                          ),
+                        Builder(
+                          builder: (context) {
+                            final streak = _streakData?.currentStreak ?? 0;
+                            final goal = _streakData?.dailyGoal ?? 1;
+                            final goalLabel =
+                                '$goal ${goal == 1 ? "quiz" : "quizzes"}/day';
+                            return Text(
+                              '$streak-Day Streak • Goal: $goalLabel',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.success,
+                              ),
+                            );
+                          },
                         ),
                       ],
                     ),
