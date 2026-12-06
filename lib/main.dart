@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'theme/app_theme.dart';
 import 'screens/auth/welcome_screen.dart';
+import 'screens/dashboard/main_navigation_screen.dart';
 import 'services/attempt_sync_service.dart';
 import 'services/crash_reporting_service.dart';
 import 'services/notification_service.dart';
@@ -41,6 +42,10 @@ class StudyNestApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final initialHome = SupabaseService.instance.currentUser != null
+        ? const MainNavigationScreen()
+        : const WelcomeScreen();
+
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeModeNotifier,
       builder: (context, mode, child) {
@@ -50,7 +55,7 @@ class StudyNestApp extends StatelessWidget {
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
           themeMode: mode,
-          home: const WelcomeScreen(),
+          home: initialHome,
         );
       },
     );

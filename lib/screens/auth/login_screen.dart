@@ -6,6 +6,7 @@ import '../../services/network_service.dart';
 import '../../services/supabase_service.dart';
 import '../../services/attempt_sync_service.dart';
 import '../../services/mastery_service.dart';
+import '../../utils/auth_validators.dart';
 import '../common/no_connection_screen.dart';
 import 'register_screen.dart';
 import 'forgot_password_screen.dart';
@@ -19,7 +20,7 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _emailController = TextEditingController(text: 'you@example.com');
+  final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   String? _errorMessage;
@@ -28,6 +29,14 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _handleLogin() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
+
+    final emailError = validateEmail(email);
+    if (emailError != null) {
+      setState(() {
+        _errorMessage = emailError;
+      });
+      return;
+    }
 
     // Empty password check (Figma frame 36 error state)
     if (password.isEmpty) {

@@ -6,6 +6,7 @@ import '../../services/guest_score_service.dart';
 import '../../services/attempt_sync_service.dart';
 import '../../services/mastery_service.dart';
 import '../../services/xp_service.dart';
+import '../../utils/auth_validators.dart';
 import 'login_screen.dart';
 import '../dashboard/main_navigation_screen.dart';
 
@@ -17,11 +18,12 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final _nameController = TextEditingController(text: 'Alvin Legarbes');
-  final _emailController = TextEditingController(text: 'you@example.com');
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _isLoading = false;
+  bool _confirmationRequired = false;
   String? _errorMessage;
 
   Future<void> _handleRegister() async {
@@ -30,25 +32,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final password = _passwordController.text;
 
     if (name.isEmpty) {
-      setState(() => _errorMessage = 'Please enter your full name.');
+      setState(() {
+        _errorMessage = 'Please enter your full name.';
+        _confirmationRequired = false;
+      });
       return;
     }
-    if (email.isEmpty) {
-      setState(() => _errorMessage = 'Please enter your email address.');
+    final emailError = validateEmail(email);
+    if (emailError != null) {
+      setState(() {
+        _errorMessage = emailError;
+        _confirmationRequired = false;
+      });
       return;
     }
     if (password.isEmpty) {
-      setState(() => _errorMessage = 'Please enter a password.');
+      setState(() {
+        _errorMessage = 'Please enter a password.';
+        _confirmationRequired = false;
+      });
       return;
     }
     if (password.length < 6) {
-      setState(() => _errorMessage = 'Password must be at least 6 characters.');
+      setState(() {
+        _errorMessage = 'Password must be at least 6 characters.';
+        _confirmationRequired = false;
+      });
       return;
     }
 
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _confirmationRequired = false;
     });
 
     try {
@@ -60,18 +76,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
         );
 
         final user = response.user;
-        if (user != null) {
-          // Guest-score & attempt migration: attach device guest data to the new account
-          await GuestScoreService.migrateGuestScoresToAccount(user.id);
-          await AttemptSyncService.logger.migrateGuestAttempts(user.id);
-          final migratedAttempts =
-              await AttemptSyncService.logger.getAttempts(userId: user.id);
-          await MasteryService.tracker.migrateGuestMastery(
-            user.id,
-            migratedAttempts,
-          );
-          await XpService.migrateGuestXp(user.id);
+        final session = response.session;
+        if (user == null || session == null) {
+          if (!mounted) return;
+          setState(() {
+            _confirmationRequired = true;
+            _errorMessage = null;
+          });
+          return;
         }
+
+        // Guest-score & attempt migration: attach device guest data to the new account
+        await GuestScoreService.migrateGuestScoresToAccount(user.id);
+        await AttemptSyncService.logger.migrateGuestAttempts(user.id);
+        final migratedAttempts =
+            await AttemptSyncService.logger.getAttempts(userId: user.id);
+        await MasteryService.tracker.migrateGuestMastery(
+          user.id,
+          migratedAttempts,
+        );
+        await XpService.migrateGuestXp(user.id);
       } else {
         // If Supabase not yet configured, throw informative error
         throw const AuthException('Supabase project is not initialized. Please connect your project.');
@@ -239,6 +263,65 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                 ),
               ),
+
+              if (_confirmationRequired) ...[
+                const SizedBox(height: 16),
+                Container(
+                  key: const Key('register_confirmation_banner'),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.successLight,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.success.withOpacity(0.3)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.mark_email_read_outlined, color: AppColors.success, size: 20),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Check your inbox to confirm your email',
+                              style: TextStyle(
+                                color: AppColors.success,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      TextButton(
+                        key: const Key('register_back_to_login_button'),
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () {
+                          Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const LoginScreen(),
+                            ),
+                          );
+                        },
+                        child: Text(
+                          'Back to log in',
+                          style: TextStyle(
+                            color: context.textColor,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
 
               if (_errorMessage != null) ...[
                 const SizedBox(height: 14),

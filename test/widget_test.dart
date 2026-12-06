@@ -75,6 +75,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final textFields = find.byType(TextField);
+    await tester.enterText(textFields.at(0), 'test@example.com');
+    await tester.pumpAndSettle();
+
     final loginButton = find.widgetWithText(ElevatedButton, 'Log In');
     await tester.tap(loginButton);
     await tester.pumpAndSettle();

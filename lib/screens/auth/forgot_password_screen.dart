@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../services/supabase_service.dart';
+import '../../utils/auth_validators.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -10,27 +11,39 @@ class ForgotPasswordScreen extends StatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  final _emailController = TextEditingController(text: 'you@example.com');
+  final _emailController = TextEditingController();
   bool _sent = false;
   bool _isLoading = false;
   String? _errorMessage;
 
   Future<void> _handleReset() async {
     final email = _emailController.text.trim();
-    if (email.isEmpty) {
-      setState(() => _errorMessage = 'Please enter your email.');
+    final emailError = validateEmail(email);
+    if (emailError != null) {
+      setState(() {
+        _errorMessage = emailError;
+        _sent = false;
+      });
+      return;
+    }
+
+    if (!SupabaseService.instance.isInitialized) {
+      setState(() {
+        _sent = false;
+        _errorMessage =
+            'Supabase project is not initialized. Please connect your project.';
+      });
       return;
     }
 
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _sent = false;
     });
 
     try {
-      if (SupabaseService.instance.isInitialized) {
-        await SupabaseService.instance.resetPassword(email);
-      }
+      await SupabaseService.instance.resetPassword(email);
       if (!mounted) return;
       setState(() {
         _sent = true;
@@ -38,6 +51,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
+        _sent = false;
         _errorMessage = 'Failed to send reset link. Please try again.';
       });
     } finally {
@@ -120,6 +134,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               ),
               const SizedBox(height: 8),
               TextField(
+                key: const Key('forgot_email_field'),
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
@@ -132,6 +147,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               if (_sent) ...[
                 const SizedBox(height: 16),
                 Container(
+                  key: const Key('forgot_success_banner'),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: AppColors.successLight,
@@ -157,6 +173,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 const SizedBox(height: 14),
                 Text(
                   _errorMessage!,
+                  key: const Key('forgot_error_text'),
                   style: const TextStyle(
                     color: AppColors.error,
                     fontSize: 13,
@@ -171,6 +188,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 width: double.infinity,
                 height: 56,
                 child: ElevatedButton(
+                  key: const Key('forgot_submit_button'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.accent,
                     foregroundColor: AppColors.textDark,
