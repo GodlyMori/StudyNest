@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_assets.dart';
-import 'forgot_password_screen.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
 import '../dashboard/main_navigation_screen.dart';
@@ -125,58 +124,7 @@ class WelcomeScreen extends StatelessWidget {
             ),
           ),
 
-          // Background decorative circle bottom-left
-          Positioned(
-            bottom: -80,
-            left: -80,
-            child: Container(
-              width: 240,
-              height: 240,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withOpacity(0.04),
-              ),
-            ),
-          ),
-
-          // Background decorative ring
-          Positioned(
-            top: 310,
-            left: -40,
-            child: Container(
-              width: 110,
-              height: 110,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: Colors.white.withOpacity(0.03),
-                  width: 14,
-                ),
-              ),
-            ),
-          ),
-
-          // Peeking Owl Mascot from the left edge (hiding/peeking effect, clear of text)
-          Positioned(
-            top: -70,
-            left: -190,
-            child: Transform.rotate(
-              angle: 30 * 3.1415926535 / 180,
-              child: SizedBox(
-                width: 440,
-                height: 440,
-                child: Image.asset(
-                  AppAssets.owlHero,
-                  fit: BoxFit.contain,
-                  alignment: Alignment.center,
-                  excludeFromSemantics: true,
-                  errorBuilder: (context, error, stackTrace) => const SizedBox(),
-                ),
-              ),
-            ),
-          ),
-
-          // Foreground Content
+          // Foreground Content — framed Tarsi-inspired vertical rhythm
           SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -188,12 +136,31 @@ class WelcomeScreen extends StatelessWidget {
                       minHeight: constraints.maxHeight,
                     ),
                     child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        // Space to reveal the peeking owl at top-left without any text overlap
-                        const SizedBox(height: 270),
+                        const SizedBox(height: 24),
 
-                        // Title & Subtitle
+                        // Framed Owl hero (unrotated, centered, fully visible ~200px)
+                        Center(
+                          child: SizedBox(
+                            key: const Key('welcome_owl_hero'),
+                            width: 200,
+                            height: 200,
+                            child: Image.asset(
+                              AppAssets.owlHero,
+                              fit: BoxFit.contain,
+                              alignment: Alignment.center,
+                              excludeFromSemantics: true,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const SizedBox(),
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 24),
+
+                        // Title & single subtitle line
                         const Text(
                           'StudyNest',
                           style: TextStyle(
@@ -214,26 +181,16 @@ class WelcomeScreen extends StatelessWidget {
                           ),
                           textAlign: TextAlign.center,
                         ),
-                        const SizedBox(height: 12),
-                        const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 16.0),
-                          child: Text(
-                            'ML-driven recommendations, made for how you actually learn.',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: AppColors.textLightMuted,
-                              height: 1.4,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
 
                         const SizedBox(height: 24),
 
                         // Mascot dialogue card
                         Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 18,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.surfaceDark,
                             borderRadius: BorderRadius.circular(20),
@@ -303,7 +260,7 @@ class WelcomeScreen extends StatelessWidget {
 
                         const SizedBox(height: 12),
 
-                        // Continue as Guest Button (Triggers Figma Frame 35 save progress prompt)
+                        // Continue as Guest Button (Triggers save progress prompt)
                         SizedBox(
                           width: double.infinity,
                           height: 56,
@@ -331,7 +288,7 @@ class WelcomeScreen extends StatelessWidget {
                           ),
                         ),
 
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 24),
 
                         // Already have an account? Log in
                         Semantics(
@@ -357,118 +314,7 @@ class WelcomeScreen extends StatelessWidget {
                           ),
                         ),
 
-                        const SizedBox(height: 12),
-
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Semantics(
-                              button: true,
-                              label: 'Login',
-                              child: GestureDetector(
-                                key: const Key('welcome_footer_login'),
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => const LoginScreen(),
-                                    ),
-                                  );
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                    vertical: 4,
-                                  ),
-                                  child: Text(
-                                    'Login',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textMuted.withOpacity(0.9),
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Text(
-                              ' • ',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textMuted.withOpacity(0.8),
-                              ),
-                            ),
-                            Semantics(
-                              button: true,
-                              label: 'Register',
-                              child: GestureDetector(
-                                key: const Key('welcome_footer_register'),
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          const RegisterScreen(),
-                                    ),
-                                  );
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                    vertical: 4,
-                                  ),
-                                  child: Text(
-                                    'Register',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textMuted.withOpacity(0.9),
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            Text(
-                              ' • ',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textMuted.withOpacity(0.8),
-                              ),
-                            ),
-                            Semantics(
-                              button: true,
-                              label: 'Forgot password?',
-                              child: GestureDetector(
-                                key: const Key('welcome_footer_forgot'),
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) =>
-                                          const ForgotPasswordScreen(),
-                                    ),
-                                  );
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                    vertical: 4,
-                                  ),
-                                  child: Text(
-                                    'Forgot password?',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textMuted.withOpacity(0.9),
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 24),
                       ],
                     ),
                   ),

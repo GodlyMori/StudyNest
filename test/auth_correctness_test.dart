@@ -573,8 +573,9 @@ void main() {
     });
   });
 
-  group('Item 6 — Welcome footer links navigate', () {
-    testWidgets('tapping Login, Register, and Forgot password? navigates to each screen',
+  group('Item 6 — Welcome decluttered auth links navigate', () {
+    testWidgets(
+        'tapping Get Started and Log in navigates cleanly without the old footer row',
         (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -584,29 +585,34 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final loginLink = find.byKey(const Key('welcome_footer_login'));
-      await tester.ensureVisible(loginLink);
-      await tester.tap(loginLink);
+      // Old footer link row is removed in the Welcome declutter redesign
+      expect(find.byKey(const Key('welcome_footer_login')), findsNothing);
+      expect(find.byKey(const Key('welcome_footer_register')), findsNothing);
+      expect(find.byKey(const Key('welcome_footer_forgot')), findsNothing);
+
+      final loginTextLink = find.text('Already have an account? Log in');
+      await tester.ensureVisible(loginTextLink);
+      await tester.tap(loginTextLink);
       await tester.pumpAndSettle();
       expect(find.byType(LoginScreen), findsOneWidget);
 
-      await tester.tap(find.text('Back'));
-      await tester.pumpAndSettle();
-
-      final registerLink = find.byKey(const Key('welcome_footer_register'));
-      await tester.ensureVisible(registerLink);
-      await tester.tap(registerLink);
-      await tester.pumpAndSettle();
-      expect(find.byType(RegisterScreen), findsOneWidget);
-
-      await tester.tap(find.text('Back'));
-      await tester.pumpAndSettle();
-
-      final forgotLink = find.byKey(const Key('welcome_footer_forgot'));
-      await tester.ensureVisible(forgotLink);
-      await tester.tap(forgotLink);
+      // Forgot password remains accessible on LoginScreen
+      final forgotOnLogin = find.text('Forgot password?');
+      await tester.ensureVisible(forgotOnLogin);
+      await tester.tap(forgotOnLogin);
       await tester.pumpAndSettle();
       expect(find.byType(ForgotPasswordScreen), findsOneWidget);
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+
+      final getStartedBtn = find.text('Get Started');
+      await tester.ensureVisible(getStartedBtn);
+      await tester.tap(getStartedBtn);
+      await tester.pumpAndSettle();
+      expect(find.byType(RegisterScreen), findsOneWidget);
     });
   });
 }
