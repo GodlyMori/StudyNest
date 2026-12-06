@@ -1,8 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
-import '../ml/question_attempt.dart';
-import 'attempt_sync_service.dart';
 import 'guest_score_service.dart';
-import 'network_service.dart';
 import 'supabase_service.dart';
 
 /// Data structure encapsulating current study streak, freeze availability,
@@ -186,26 +183,10 @@ class StreakService {
     );
   }
 
-  /// Resolves active dates from local storage (guest scores, user scores, and attempts).
+  /// Resolves active dates from finished quiz scores in local storage.
   static Future<Set<String>> getActiveDatesFromStorage() async {
     final user = SupabaseService.instance.currentUser;
     final scores = await GuestScoreService.getScoresForUser(userId: user?.id);
-    var attempts = await AttemptSyncService.logger.getAttempts(userId: user?.id);
-    if (attempts.isEmpty &&
-        user != null &&
-        SupabaseService.instance.isInitialized &&
-        await NetworkService.isOnline()) {
-      try {
-        final rows = await SupabaseService.instance.client
-            .from('question_attempts')
-            .select()
-            .eq('user_id', user.id)
-            .order('answered_at', ascending: true);
-        attempts = (rows as List)
-            .map((r) => QuestionAttempt.fromJson(Map<String, dynamic>.from(r as Map)))
-            .toList();
-      } catch (_) {}
-    }
 
     final dates = <String>{};
     for (final s in scores) {
@@ -216,32 +197,14 @@ class StreakService {
         } catch (_) {}
       }
     }
-    for (final a in attempts) {
-      dates.add(formatDate(a.answeredAt.toLocal()));
-    }
     return dates;
   }
 
-  /// Convenience method resolving all real activity from storage to compute [StreakData].
+  /// Resolves finished quiz timestamps from storage to compute [StreakData].
+  /// Counts one timestamp per completed quiz (never per question attempt).
   static Future<StreakData> getCurrentStreakData([DateTime? now]) async {
     final user = SupabaseService.instance.currentUser;
     final scores = await GuestScoreService.getScoresForUser(userId: user?.id);
-    var attempts = await AttemptSyncService.logger.getAttempts(userId: user?.id);
-    if (attempts.isEmpty &&
-        user != null &&
-        SupabaseService.instance.isInitialized &&
-        await NetworkService.isOnline()) {
-      try {
-        final rows = await SupabaseService.instance.client
-            .from('question_attempts')
-            .select()
-            .eq('user_id', user.id)
-            .order('answered_at', ascending: true);
-        attempts = (rows as List)
-            .map((r) => QuestionAttempt.fromJson(Map<String, dynamic>.from(r as Map)))
-            .toList();
-      } catch (_) {}
-    }
 
     final timestamps = <DateTime>[];
     for (final s in scores) {
@@ -251,9 +214,6 @@ class StreakService {
           timestamps.add(DateTime.parse(raw.toString()).toLocal());
         } catch (_) {}
       }
-    }
-    for (final a in attempts) {
-      timestamps.add(a.answeredAt.toLocal());
     }
 
     return computeStreakData(completedQuizTimestamps: timestamps, now: now);

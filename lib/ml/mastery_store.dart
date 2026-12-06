@@ -103,7 +103,10 @@ class MasteryTracker {
 
   /// Updates the SM-2 spaced-repetition schedule for `(subject, topic)` after
   /// a quiz based on the topic's session performance.
-  Future<TopicMastery> recordTopicReview({
+  ///
+  /// Merge-only: updates ONLY the SM-2 fields on an existing BKT entry and never
+  /// creates or overwrites `mastery`. Returns `null` if no entry exists yet.
+  Future<TopicMastery?> recordTopicReview({
     required String subject,
     required String topic,
     required int correctCount,
@@ -116,6 +119,9 @@ class MasteryTracker {
     final masteries = await storage.loadTopicMasteries(userId);
     final key = TopicMastery.topicKey(subject, topic);
     final existing = masteries[key];
+    if (existing == null) {
+      return null;
+    }
     final now = (reviewedAt ?? DateTime.now()).toUtc();
 
     final quality = Sm2Scheduler.qualityFromQuizPerformance(
@@ -124,22 +130,14 @@ class MasteryTracker {
       hintCount: hintCount,
     );
     final schedule = Sm2Scheduler.scheduleNext(
-      ease: existing?.ease ?? Sm2Scheduler.initialEase,
-      intervalDays: existing?.intervalDays ?? 0,
-      repetitions: existing?.repetitions ?? 0,
+      ease: existing.ease,
+      intervalDays: existing.intervalDays,
+      repetitions: existing.repetitions,
       quality: quality,
       reviewedAt: now,
     );
 
-    final updated = (existing ??
-            TopicMastery(
-              userId: userId,
-              subject: subject,
-              topic: topic,
-              mastery: model.params.pInit,
-              updatedAt: now,
-            ))
-        .copyWith(
+    final updated = existing.copyWith(
       userId: userId,
       updatedAt: now,
       ease: schedule.ease,
@@ -178,13 +176,21 @@ class MasteryTracker {
     return due;
   }
 
-  /// Rebuilds mastery from [attempts] in chronological order and persists it.
+  /// Rebuilds mastery from [attempts] in chronological order and persists it
+  /// while preserving SM-2 scheduling fields from local entries.
   Future<Map<String, TopicMastery>> rebuildFromAttempts(
     List<QuestionAttempt> attempts, {
     String? userId,
+    Map<String, TopicMastery>? existingMasteries,
   }) async {
     final resolvedUserId = userId ?? getCurrentUserId();
-    final rebuilt = model.replayAttempts(attempts, userId: resolvedUserId);
+    final existingLocal =
+        existingMasteries ?? await storage.loadTopicMasteries(resolvedUserId);
+    final rebuilt = model.replayAttempts(
+      attempts,
+      userId: resolvedUserId,
+      existingMasteries: existingLocal,
+    );
     await storage.saveTopicMasteries(resolvedUserId, rebuilt);
     onMasteryChanged?.call();
 
@@ -234,7 +240,11 @@ class MasteryTracker {
         }
         // Remote topic_mastery table is empty: rebuild from question_attempts if available.
         if (fallbackAttempts != null && fallbackAttempts.isNotEmpty) {
-          return await rebuildFromAttempts(fallbackAttempts, userId: resolvedUserId);
+          return await rebuildFromAttempts(
+            fallbackAttempts,
+            userId: resolvedUserId,
+            existingMasteries: local,
+          );
         }
       } catch (_) {
         // Fall back to local cache if remote fetch fails.
@@ -242,7 +252,11 @@ class MasteryTracker {
     }
 
     if (local.isEmpty && fallbackAttempts != null && fallbackAttempts.isNotEmpty) {
-      return rebuildFromAttempts(fallbackAttempts, userId: resolvedUserId);
+      return rebuildFromAttempts(
+        fallbackAttempts,
+        userId: resolvedUserId,
+        existingMasteries: local,
+      );
     }
 
     return local;
@@ -254,16 +268,18 @@ class MasteryTracker {
     String userId,
     List<QuestionAttempt> allUserAttempts,
   ) async {
+    final guest = await storage.loadTopicMasteries(null);
     if (allUserAttempts.isNotEmpty) {
-      await rebuildFromAttempts(allUserAttempts, userId: userId);
-    } else {
-      final guest = await storage.loadTopicMasteries(null);
-      if (guest.isNotEmpty) {
-        final stamped = guest.map(
-          (k, v) => MapEntry(k, v.copyWith(userId: userId)),
-        );
-        await storage.saveTopicMasteries(userId, stamped);
-      }
+      await rebuildFromAttempts(
+        allUserAttempts,
+        userId: userId,
+        existingMasteries: guest,
+      );
+    } else if (guest.isNotEmpty) {
+      final stamped = guest.map(
+        (k, v) => MapEntry(k, v.copyWith(userId: userId)),
+      );
+      await storage.saveTopicMasteries(userId, stamped);
     }
     await storage.saveTopicMasteries(null, const {});
   }

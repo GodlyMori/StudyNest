@@ -70,8 +70,8 @@ class XpService {
   }
 
   /// Groups attempts into individual quiz sessions.
-  /// If attempts share an explicit [QuestionAttempt.quizId], groups by that ID;
-  /// otherwise groups consecutive attempts within 5 minutes on the same subject.
+  /// Prefers exact [QuestionAttempt.quizId] when present; falls back to the
+  /// 5-minute + same-subject heuristic only for legacy rows without `quizId`.
   static List<List<QuestionAttempt>> groupAttemptsIntoQuizzes(
       List<QuestionAttempt> attempts) {
     if (attempts.isEmpty) return [];
@@ -84,39 +84,40 @@ class XpService {
       });
 
     final quizzes = <List<QuestionAttempt>>[];
-    List<QuestionAttempt> current = [];
+    final groupsByQuizId = <String, List<QuestionAttempt>>{};
+    List<QuestionAttempt>? currentLegacyGroup;
 
     for (final attempt in sorted) {
-      if (current.isEmpty) {
-        current.add(attempt);
+      final qId = attempt.quizId?.trim();
+      if (qId != null && qId.isNotEmpty) {
+        final existingGroup = groupsByQuizId[qId];
+        if (existingGroup != null) {
+          existingGroup.add(attempt);
+        } else {
+          final group = <QuestionAttempt>[attempt];
+          groupsByQuizId[qId] = group;
+          quizzes.add(group);
+        }
         continue;
       }
 
-      final prev = current.last;
-      final sameQuizId = attempt.quizId != null &&
-          prev.quizId != null &&
-          attempt.quizId == prev.quizId;
-      final diffQuizId = attempt.quizId != null &&
-          prev.quizId != null &&
-          attempt.quizId != prev.quizId;
-
-      final timeDiff = attempt.answeredAt.difference(prev.answeredAt).abs();
-      final sameSubject = attempt.subject == prev.subject;
-
-      final shouldSplit = diffQuizId ||
-          (!sameQuizId &&
-              (timeDiff > const Duration(minutes: 5) || !sameSubject));
-
-      if (shouldSplit) {
-        quizzes.add(current);
-        current = [attempt];
-      } else {
-        current.add(attempt);
+      // Legacy fallback: rows without quiz_id group by 5-minute window + subject.
+      if (currentLegacyGroup == null) {
+        currentLegacyGroup = <QuestionAttempt>[attempt];
+        quizzes.add(currentLegacyGroup);
+        continue;
       }
-    }
 
-    if (current.isNotEmpty) {
-      quizzes.add(current);
+      final prev = currentLegacyGroup.last;
+      final timeDiff =
+          attempt.answeredAt.toUtc().difference(prev.answeredAt.toUtc()).abs();
+      final sameSubject = attempt.subject == prev.subject;
+      if (timeDiff > const Duration(minutes: 5) || !sameSubject) {
+        currentLegacyGroup = <QuestionAttempt>[attempt];
+        quizzes.add(currentLegacyGroup);
+      } else {
+        currentLegacyGroup.add(attempt);
+      }
     }
 
     return quizzes;

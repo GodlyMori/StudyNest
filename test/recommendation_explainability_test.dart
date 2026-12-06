@@ -186,7 +186,8 @@ void main() {
 
     testWidgets('RecommendationsHubScreen displays one-line reason from real mastery and attempts', (tester) async {
       SharedPreferences.setMockInitialValues({});
-      RecommendationEngine.useBktMastery = true;
+      MasteryService.invalidateCache();
+      RecommendationEngine.invalidateCache();
 
       for (var i = 0; i < 4; i++) {
         final attempt = await AttemptSyncService.logger.logAttempt(
@@ -217,7 +218,8 @@ void main() {
 
     testWidgets('RecommendationsHubScreen displays empty state when user has no recommendations', (tester) async {
       SharedPreferences.setMockInitialValues({});
-      RecommendationEngine.useBktMastery = true;
+      MasteryService.invalidateCache();
+      RecommendationEngine.invalidateCache();
 
       await tester.pumpWidget(
         const MaterialApp(home: RecommendationsHubScreen()),

@@ -57,17 +57,6 @@ class RecommendationItem {
 class RecommendationEngine {
   static const String _storageKey = 'recommendation_topic_stats';
 
-  /// Simple flag to switch between V2 BKT mastery ranking (`true`)
-  /// and the V1 rules-engine fallback (`false`).
-  static bool _useBktMastery = true;
-  static bool get useBktMastery => _useBktMastery;
-  static set useBktMastery(bool value) {
-    if (_useBktMastery != value) {
-      _useBktMastery = value;
-      invalidateCache();
-    }
-  }
-
   /// Maps a BKT mastery probability `[0.0, 1.0]` to a Hub priority label:
   /// `< 0.4` -> `High priority`, `0.4–0.7` -> `Medium`, `> 0.7` -> `Low`.
   static String priorityForMastery(double mastery) {
@@ -116,9 +105,8 @@ class RecommendationEngine {
 
   /// Ranks topics for the ML Recommendations Hub.
   ///
-  /// When [useBktMastery] is `true` and BKT mastery data is available, ranks by
-  /// lowest mastery first. Falls back to the V1 rules engine when
-  /// [useBktMastery] is `false` or when no BKT mastery data exists yet.
+  /// Ranks by BKT mastery when mastery data exists, and falls back to the V1
+  /// rules engine when no BKT mastery data exists yet.
   ///
   /// Reuses cached recommendations if within [cacheTtl] unless [forceRefresh] is `true`.
   static Future<List<RecommendationItem>> getRankedRecommendations({bool forceRefresh = false}) async {
@@ -135,14 +123,10 @@ class RecommendationEngine {
       return _cachedRankedRecommendations!;
     }
 
-    List<RecommendationItem> result;
-    if (useBktMastery) {
-      final masteries = await MasteryService.loadOrRebuildMasteries(forceRefresh: forceRefresh);
-      if (masteries.isNotEmpty) {
-        result = await rankByBktMastery(masteries);
-      } else {
-        result = await _getRulesRankedRecommendations();
-      }
+    final masteries = await MasteryService.loadOrRebuildMasteries(forceRefresh: forceRefresh);
+    final List<RecommendationItem> result;
+    if (masteries.isNotEmpty) {
+      result = await rankByBktMastery(masteries);
     } else {
       result = await _getRulesRankedRecommendations();
     }

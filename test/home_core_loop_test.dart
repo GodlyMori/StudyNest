@@ -11,7 +11,8 @@ import 'package:study_nest/services/recommendation_engine.dart';
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    RecommendationEngine.useBktMastery = true;
+    MasteryService.invalidateCache();
+    RecommendationEngine.invalidateCache();
   });
 
   group('Core Loop: Home Recommendations & Reviews Due', () {
@@ -93,13 +94,26 @@ void main() {
     });
 
     testWidgets('Home displays reviews due count and taps through to Planner', (tester) async {
-      // Seed an overdue review via SM-2
+      // Seed real BKT mastery + overdue review via SM-2
+      final reviewedAt = DateTime.now().toUtc().subtract(const Duration(days: 3));
+      await MasteryService.tracker.recordAttempt(
+        QuestionAttempt(
+          id: 'home-due-seed',
+          questionId: 'calc_1',
+          subject: 'Calculus',
+          topic: 'Derivatives',
+          correct: false,
+          timeTakenMs: 4000,
+          hintUsed: false,
+          answeredAt: reviewedAt,
+        ),
+      );
       await MasteryService.tracker.recordTopicReview(
         subject: 'Calculus',
         topic: 'Derivatives',
         correctCount: 6,
         totalCount: 10,
-        reviewedAt: DateTime.now().toUtc().subtract(const Duration(days: 3)),
+        reviewedAt: reviewedAt,
       );
 
       await tester.pumpWidget(

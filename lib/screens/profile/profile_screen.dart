@@ -126,9 +126,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         } catch (_) {}
       }
     }
-    for (final a in attempts) {
-      quizTimestamps.add(a.answeredAt.toLocal());
-    }
 
     final streakData = await StreakService.computeStreakData(
       completedQuizTimestamps: quizTimestamps,

@@ -89,6 +89,41 @@ class GuestScoreService {
     return guestScores.length;
   }
 
+  /// Save a completed quiz score directly under a signed-in user's account
+  /// (local user store + Supabase `quiz_scores`), without touching guest storage.
+  static Future<void> saveUserScore({
+    required String userId,
+    required String subject,
+    required int score,
+    required String grade,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final userKey = '$_userScoresPrefix$userId';
+    final existing = await getScoresForUser(userId: userId);
+    final nowIso = DateTime.now().toIso8601String();
+    existing.add({
+      'subject': subject,
+      'score': score,
+      'grade': grade,
+      'date': nowIso,
+    });
+    await prefs.setString(userKey, jsonEncode(existing));
+
+    if (SupabaseService.instance.isInitialized) {
+      try {
+        await SupabaseService.instance.client.from('quiz_scores').insert({
+          'user_id': userId,
+          'subject': subject,
+          'score': score,
+          'grade': grade,
+          'created_at': nowIso,
+        });
+      } catch (e) {
+        debugPrint('Supabase quiz_scores insert error: $e');
+      }
+    }
+  }
+
   /// Get scores for a registered user (or fallback to guest scores if not logged in).
   static Future<List<Map<String, dynamic>>> getScoresForUser({String? userId}) async {
     if (userId == null) {

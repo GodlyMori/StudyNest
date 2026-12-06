@@ -212,9 +212,11 @@ class BktModel {
   }
 
   /// Replays [attempts] in chronological order to reconstruct per-topic mastery.
+  /// Preserves SM-2 scheduling fields from [existingMasteries] where present.
   Map<String, TopicMastery> replayAttempts(
     List<QuestionAttempt> attempts, {
     String? userId,
+    Map<String, TopicMastery>? existingMasteries,
   }) {
     final sorted = List<QuestionAttempt>.from(attempts)
       ..sort((a, b) {
@@ -227,12 +229,17 @@ class BktModel {
       final key = TopicMastery.topicKey(attempt.subject, attempt.topic);
       final prior = result[key]?.mastery ?? params.pInit;
       final next = updateFromAttempt(prior, attempt);
+      final existing = existingMasteries?[key];
       result[key] = TopicMastery(
         userId: userId ?? attempt.userId,
         subject: attempt.subject,
         topic: attempt.topic,
         mastery: next,
         updatedAt: attempt.answeredAt.toUtc(),
+        ease: existing?.ease ?? Sm2Scheduler.initialEase,
+        intervalDays: existing?.intervalDays ?? 0,
+        repetitions: existing?.repetitions ?? 0,
+        nextReviewAt: existing?.nextReviewAt,
       );
     }
     return result;

@@ -208,7 +208,11 @@ class MasteryService {
     } else {
       final attempts = localAttempts.isNotEmpty ? localAttempts : remoteAttempts;
       if (attempts.isNotEmpty && (localMasteries.isEmpty || canFetchRemote)) {
-        finalMasteries = await tracker.rebuildFromAttempts(attempts, userId: userId);
+        finalMasteries = await tracker.rebuildFromAttempts(
+          attempts,
+          userId: userId,
+          existingMasteries: localMasteries,
+        );
       } else {
         finalMasteries = localMasteries;
       }

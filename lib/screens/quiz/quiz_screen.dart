@@ -6,6 +6,7 @@ import '../../constants/app_assets.dart';
 import '../../data/quiz_questions.dart';
 import '../../models/quiz_question.dart';
 import '../../ml/bkt_mastery.dart';
+import '../../ml/question_attempt.dart';
 import '../../ml/question_selector.dart';
 import '../../models/question_review_item.dart';
 import '../../models/topic_mastery_movement.dart';
@@ -124,6 +125,74 @@ class QuizScreen extends StatefulWidget {
     return '$strategy\n\nClue: You can rule out "$eliminated".';
   }
 
+  /// Background persistence chain for completed quizzes.
+  /// Awaits all pending attempt/BKT writes first so SM-2 reviews merge onto
+  /// fresh BKT data and XP replay sees every attempt.
+  static Future<void> persistQuizCompletion({
+    required String displaySubject,
+    required int score,
+    required String grade,
+    required Map<String, ({int correct, int total, int hints})> topicSessionStats,
+    required Map<String, String> topicSubjects,
+    required String defaultSubject,
+    List<Future<void>> pendingAttemptWrites = const [],
+  }) async {
+    if (pendingAttemptWrites.isNotEmpty) {
+      try {
+        await Future.wait(pendingAttemptWrites);
+      } catch (e) {
+        debugPrint('Background quiz persistence error (attempts): $e');
+      }
+    }
+
+    try {
+      final user = SupabaseService.instance.currentUser;
+      if (user == null) {
+        await GuestScoreService.saveGuestScore(
+          subject: displaySubject,
+          score: score,
+          grade: grade,
+        );
+      } else {
+        await GuestScoreService.saveUserScore(
+          userId: user.id,
+          subject: displaySubject,
+          score: score,
+          grade: grade,
+        );
+      }
+    } catch (e) {
+      debugPrint('Background quiz persistence error (score): $e');
+    }
+
+    try {
+      for (final entry in topicSessionStats.entries) {
+        final topicSubject = topicSubjects[entry.key] ?? defaultSubject;
+        await MasteryService.tracker.recordTopicReview(
+          subject: topicSubject,
+          topic: entry.key,
+          correctCount: entry.value.correct,
+          totalCount: entry.value.total,
+          hintCount: entry.value.hints,
+        );
+      }
+    } catch (e) {
+      debugPrint('Background quiz persistence error (topic reviews): $e');
+    }
+
+    try {
+      await XpService.recordQuizFinish();
+    } catch (e) {
+      debugPrint('Background quiz persistence error (XP): $e');
+    }
+
+    try {
+      await MasteryService.loadOrRebuildMasteries(forceRefresh: true);
+    } catch (e) {
+      debugPrint('Background quiz persistence error (mastery refresh): $e');
+    }
+  }
+
   @override
   State<QuizScreen> createState() => _QuizScreenState();
 }
@@ -148,6 +217,8 @@ class _QuizScreenState extends State<QuizScreen> {
   Timer? _countdownTimer;
   int _secondsRemaining = 272;
   bool _isFinishing = false;
+  bool _isInitializingQuestion = false;
+  final List<Future<void>> _pendingAttemptWrites = [];
 
   // Per-question tracking for V2 question_attempts logging & SM-2 scheduling
   late final String _quizSessionId = 'quiz_${DateTime.now().millisecondsSinceEpoch}_${Random().nextInt(10000)}';
@@ -219,20 +290,68 @@ class _QuizScreenState extends State<QuizScreen> {
     final isDiag = widget.isDiagnostic || widget.subject.toLowerCase().contains('diagnostic');
 
     if (widget.isAdaptive) {
-      // Pick the first question adaptively (diagnostic starts at medium difficulty 2)
-      final firstQ = QuestionSelector.pickNextQuestion(
-            availablePool: _pool,
-            servedInCurrentQuiz: _servedQuestionIds,
-            isDiagnostic: isDiag,
-          ) ??
-          _pool.first;
-      _questions = [firstQ];
-      _servedQuestionIds.add(firstQ.id);
-      _loadMasteriesAndHistory();
+      // Load local-first masteries and history BEFORE picking the first adaptive question.
+      _questions = [];
+      _isInitializingQuestion = true;
+      _initAdaptiveQuizLocalFirst(isDiag);
     } else {
       _questions = _pool.take(_targetTotalQuestions).toList();
       _loadMasteriesAndHistory();
+      _hintUsedForCurrentQuestion = false;
+      _questionStopwatch
+        ..reset()
+        ..start();
+      _startTimer();
     }
+  }
+
+  Future<void> _initAdaptiveQuizLocalFirst(bool isDiag) async {
+    final userId = SupabaseService.instance.currentUser?.id;
+    Map<String, TopicMastery> masteries = {};
+    List<QuestionAttempt> attempts = [];
+
+    try {
+      masteries = await MasteryService.tracker.storage
+          .loadTopicMasteries(userId)
+          .timeout(const Duration(milliseconds: 50), onTimeout: () => {});
+    } catch (_) {}
+
+    if (widget.initialMasteries != null) {
+      masteries = Map<String, TopicMastery>.from(masteries)
+        ..addAll(widget.initialMasteries!);
+    }
+
+    try {
+      attempts = await AttemptSyncService.logger
+          .getAttempts(userId: userId)
+          .timeout(const Duration(milliseconds: 50),
+              onTimeout: () => <QuestionAttempt>[]);
+    } catch (_) {}
+
+    if (!mounted) return;
+
+    final cachedMasteries = masteries.map(
+      (k, v) => MapEntry(TopicMastery.topicKey(v.subject, v.topic), v.mastery),
+    );
+    final recentAttemptIds = attempts.map((a) => a.questionId).toList();
+
+    final firstQ = QuestionSelector.pickNextQuestion(
+          availablePool: _pool,
+          servedInCurrentQuiz: _servedQuestionIds,
+          topicMasteries: cachedMasteries,
+          recentAttemptIds: recentAttemptIds,
+          isDiagnostic: isDiag,
+        ) ??
+        _pool.first;
+
+    setState(() {
+      _preQuizMasteries = Map<String, TopicMastery>.from(masteries);
+      _cachedMasteries = cachedMasteries;
+      _recentAttemptIds = recentAttemptIds;
+      _questions = [firstQ];
+      _servedQuestionIds.add(firstQ.id);
+      _isInitializingQuestion = false;
+    });
 
     _hintUsedForCurrentQuestion = false;
     _questionStopwatch
@@ -243,14 +362,22 @@ class _QuizScreenState extends State<QuizScreen> {
 
   Future<void> _loadMasteriesAndHistory() async {
     try {
-      final masteries = await MasteryService.loadOrRebuildMasteries();
-      final attempts = await AttemptSyncService.logger.getAttempts();
+      final userId = SupabaseService.instance.currentUser?.id;
+      var masteries =
+          await MasteryService.tracker.storage.loadTopicMasteries(userId);
+      if (widget.initialMasteries != null) {
+        masteries = Map<String, TopicMastery>.from(masteries)
+          ..addAll(widget.initialMasteries!);
+      }
+      final attempts = await AttemptSyncService.logger.getAttempts(userId: userId);
       if (!mounted) return;
       setState(() {
         if (_preQuizMasteries.isEmpty) {
           _preQuizMasteries = Map<String, TopicMastery>.from(masteries);
         }
-        _cachedMasteries = masteries.map((k, v) => MapEntry(v.topic, v.mastery));
+        _cachedMasteries = masteries.map(
+          (k, v) => MapEntry(TopicMastery.topicKey(v.subject, v.topic), v.mastery),
+        );
         _recentAttemptIds = attempts.map((a) => a.questionId).toList();
       });
     } catch (_) {
@@ -329,27 +456,33 @@ class _QuizScreenState extends State<QuizScreen> {
       isCorrect: isCorrect,
     );
 
-    // Update in-memory session mastery immediately
+    // Update in-memory session mastery immediately (with real timeTakenMs for fast-guess parity)
     final key = TopicMastery.topicKey(question.subject, question.topic);
     final model = MasteryService.tracker.model;
-    final priorMastery = _sessionMasteries[key]?.mastery ??
-        _preQuizMasteries[key]?.mastery ??
-        model.params.pInit;
+    final existingEntry = _sessionMasteries[key] ?? _preQuizMasteries[key];
+    final priorMastery = existingEntry?.mastery ?? model.params.pInit;
     final nextMastery = model.updateMastery(
       priorMastery,
       correct: isCorrect,
       hintUsed: hintUsed,
+      timeTakenMs: timeTakenMs,
     );
-    _sessionMasteries[key] = TopicMastery(
+    _sessionMasteries[key] = (existingEntry ??
+            TopicMastery(
+              userId: SupabaseService.instance.currentUser?.id,
+              subject: question.subject,
+              topic: question.topic,
+              mastery: nextMastery,
+              updatedAt: DateTime.now().toUtc(),
+            ))
+        .copyWith(
       userId: SupabaseService.instance.currentUser?.id,
-      subject: question.subject,
-      topic: question.topic,
       mastery: nextMastery,
       updatedAt: DateTime.now().toUtc(),
     );
 
-    // Log per-question attempt and update BKT mastery immediately
-    AttemptSyncService.logger
+    // Log per-question attempt and update BKT mastery immediately; tracked for ordered finish
+    final attemptWrite = AttemptSyncService.logger
         .logAttempt(
       questionId: question.id,
       subject: question.subject,
@@ -360,9 +493,12 @@ class _QuizScreenState extends State<QuizScreen> {
       quizId: _quizSessionId,
       difficulty: question.difficulty,
     )
-        .then((attempt) {
-      return MasteryService.tracker.recordAttempt(attempt);
+        .then<void>((attempt) async {
+      await MasteryService.tracker.recordAttempt(attempt);
+    }).catchError((Object e) {
+      debugPrint('Background attempt/BKT persistence error: $e');
     });
+    _pendingAttemptWrites.add(attemptWrite);
   }
 
   void _showOwlHintDialog() {
@@ -535,76 +671,26 @@ class _QuizScreenState extends State<QuizScreen> {
     );
 
     // Run persistence chain in background without awaiting before navigation
-    unawaited(persistQuizCompletion(
+    unawaited(QuizScreen.persistQuizCompletion(
       displaySubject: displaySubject,
       score: score,
       grade: grade,
       topicSessionStats: Map.from(_topicSessionStats),
       topicSubjects: Map.from(_topicSubjects),
       defaultSubject: widget.subject,
+      pendingAttemptWrites: List<Future<void>>.from(_pendingAttemptWrites),
     ));
-  }
-
-  /// Background persistence chain for completed quizzes.
-  /// Runs asynchronously without blocking the UI transition to the results screen.
-  static Future<void> persistQuizCompletion({
-    required String displaySubject,
-    required int score,
-    required String grade,
-    required Map<String, ({int correct, int total, int hints})> topicSessionStats,
-    required Map<String, String> topicSubjects,
-    required String defaultSubject,
-  }) async {
-    try {
-      final user = SupabaseService.instance.currentUser;
-      if (user == null) {
-        await GuestScoreService.saveGuestScore(
-          subject: displaySubject,
-          score: score,
-          grade: grade,
-        );
-      } else {
-        await GuestScoreService.saveGuestScore(
-          subject: displaySubject,
-          score: score,
-          grade: grade,
-        );
-        await GuestScoreService.migrateGuestScoresToAccount(user.id);
-      }
-    } catch (e) {
-      debugPrint('Background quiz persistence error (score): $e');
-    }
-
-    try {
-      for (final entry in topicSessionStats.entries) {
-        final topicSubject = topicSubjects[entry.key] ?? defaultSubject;
-        await MasteryService.tracker.recordTopicReview(
-          subject: topicSubject,
-          topic: entry.key,
-          correctCount: entry.value.correct,
-          totalCount: entry.value.total,
-          hintCount: entry.value.hints,
-        );
-      }
-    } catch (e) {
-      debugPrint('Background quiz persistence error (topic reviews): $e');
-    }
-
-    try {
-      await XpService.recordQuizFinish();
-    } catch (e) {
-      debugPrint('Background quiz persistence error (XP): $e');
-    }
-
-    try {
-      await MasteryService.loadOrRebuildMasteries(forceRefresh: true);
-    } catch (e) {
-      debugPrint('Background quiz persistence error (mastery refresh): $e');
-    }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_isInitializingQuestion) {
+      return Scaffold(
+        backgroundColor: context.scaffoldBackgroundColor,
+        body: const SizedBox.shrink(),
+      );
+    }
+
     if (_questions.isEmpty) {
       return Scaffold(
         backgroundColor: context.scaffoldBackgroundColor,

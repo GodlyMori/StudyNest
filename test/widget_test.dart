@@ -221,7 +221,7 @@ void main() {
         home: QuizScreen(subject: 'Calculus'),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     // Option 0 is '2x' (correct), Option 1 is 'x' (wrong)
     final wrongOptionFinder = find.text('x');

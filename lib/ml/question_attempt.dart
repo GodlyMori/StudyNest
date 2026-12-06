@@ -105,6 +105,8 @@ class QuestionAttempt {
       'time_taken_ms': timeTakenMs < 0 ? 0 : timeTakenMs,
       'hint_used': hintUsed,
       'answered_at': answeredAt.toUtc().toIso8601String(),
+      'quiz_id': quizId,
+      'difficulty': difficulty,
     };
   }
 

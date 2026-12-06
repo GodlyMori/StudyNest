@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:study_nest/data/quiz_questions.dart';
+import 'package:study_nest/ml/bkt_mastery.dart';
 import 'package:study_nest/ml/question_selector.dart';
 import 'package:study_nest/models/quiz_question.dart';
 import 'package:study_nest/screens/quiz/quiz_screen.dart';
@@ -46,7 +47,9 @@ void main() {
       final lowPick = QuestionSelector.pickNextQuestion(
         availablePool: pool,
         servedInCurrentQuiz: {},
-        topicMasteries: {'Derivatives': 0.15},
+        topicMasteries: {
+          TopicMastery.topicKey('Calculus', 'Derivatives'): 0.15,
+        },
       );
       expect(lowPick?.difficulty, 1);
 
@@ -54,7 +57,9 @@ void main() {
       final medPick = QuestionSelector.pickNextQuestion(
         availablePool: pool,
         servedInCurrentQuiz: {},
-        topicMasteries: {'Derivatives': 0.50},
+        topicMasteries: {
+          TopicMastery.topicKey('Calculus', 'Derivatives'): 0.50,
+        },
       );
       expect(medPick?.difficulty, 2);
 
@@ -62,7 +67,9 @@ void main() {
       final highPick = QuestionSelector.pickNextQuestion(
         availablePool: pool,
         servedInCurrentQuiz: {},
-        topicMasteries: {'Derivatives': 0.85},
+        topicMasteries: {
+          TopicMastery.topicKey('Calculus', 'Derivatives'): 0.85,
+        },
       );
       expect(highPick?.difficulty, 3);
     });
@@ -126,7 +133,9 @@ void main() {
       final pick = QuestionSelector.pickNextQuestion(
         availablePool: [q1, q2],
         servedInCurrentQuiz: {},
-        topicMasteries: {'Derivatives': 0.5},
+        topicMasteries: {
+          TopicMastery.topicKey('Calculus', 'Derivatives'): 0.5,
+        },
         recentAttemptIds: ['q_recent'],
       );
 

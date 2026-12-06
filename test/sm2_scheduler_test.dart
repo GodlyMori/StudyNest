@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:study_nest/ml/bkt_mastery.dart';
 import 'package:study_nest/ml/mastery_store.dart';
+import 'package:study_nest/ml/question_attempt.dart';
 import 'package:study_nest/ml/sm2_scheduler.dart';
 import 'package:study_nest/services/recommendation_engine.dart';
 
@@ -107,6 +108,18 @@ void main() {
       );
 
       final reviewedAt = DateTime.utc(2026, 11, 10, 9, 0, 0);
+      await tracker.recordAttempt(
+        QuestionAttempt(
+          id: 'sm2-seed-1',
+          questionId: 'calc_1',
+          subject: 'Calculus',
+          topic: 'Derivatives',
+          correct: true,
+          timeTakenMs: 3000,
+          hintUsed: false,
+          answeredAt: reviewedAt,
+        ),
+      );
       final updated = await tracker.recordTopicReview(
         subject: 'Calculus',
         topic: 'Derivatives',
@@ -115,7 +128,8 @@ void main() {
         reviewedAt: reviewedAt,
       );
 
-      expect(updated.intervalDays, 1);
+      expect(updated, isNotNull);
+      expect(updated!.intervalDays, 1);
       expect(updated.nextReviewAt, reviewedAt.add(const Duration(days: 1)));
 
       // Not due yet on Nov 10

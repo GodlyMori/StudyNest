@@ -50,8 +50,9 @@ class QuestionSelector {
   /// Criteria:
   /// 1. Excludes any question ID in [servedInCurrentQuiz] (zero repetition per quiz).
   /// 2. If [isDiagnostic] and [servedInCurrentQuiz] is empty, targets medium difficulty (2).
-  /// 3. Otherwise, for each candidate, retrieves the student's mastery for its topic
-  ///    from [topicMasteries] (defaulting to [defaultMastery]), computes [estimateSuccess],
+  /// 3. Otherwise, for each candidate, retrieves the student's mastery for `(subject, topic)`
+  ///    from [topicMasteries] keyed by `TopicMastery.topicKey(subject, topic)`
+  ///    (defaulting to [defaultMastery]), computes [estimateSuccess],
   ///    and scores proximity to [targetSuccess] (`0.65`).
   /// 4. Ties or near-ties prefer questions that appear least recently (or never)
   ///    in [recentAttemptIds] (oldest/unattempted first).
@@ -78,8 +79,12 @@ class QuestionSelector {
 
     // Rank candidates by distance to targetSuccess (0.65)
     candidates.sort((a, b) {
-      final masteryA = topicMasteries[a.topic] ?? defaultMastery;
-      final masteryB = topicMasteries[b.topic] ?? defaultMastery;
+      final masteryA =
+          topicMasteries[TopicMastery.topicKey(a.subject, a.topic)] ??
+              defaultMastery;
+      final masteryB =
+          topicMasteries[TopicMastery.topicKey(b.subject, b.topic)] ??
+              defaultMastery;
 
       final pSuccessA = estimateSuccess(mastery: masteryA, difficulty: a.difficulty);
       final pSuccessB = estimateSuccess(mastery: masteryB, difficulty: b.difficulty);
@@ -102,37 +107,6 @@ class QuestionSelector {
     });
 
     return candidates.first;
-  }
-
-  /// Builds a complete adaptively ordered quiz sequence of up to [count]
-  /// questions starting from [seedPool].
-  static List<QuizQuestion> buildAdaptiveSequence({
-    required List<QuizQuestion> seedPool,
-    int count = 10,
-    Map<String, double> topicMasteries = const {},
-    List<String> recentAttemptIds = const [],
-    double defaultMastery = BktParams.defaultInit,
-    bool isDiagnostic = false,
-  }) {
-    final sequence = <QuizQuestion>[];
-    final served = <String>{};
-    final targetCount = min(count, seedPool.length);
-
-    while (sequence.length < targetCount) {
-      final next = pickNextQuestion(
-        availablePool: seedPool,
-        servedInCurrentQuiz: served,
-        topicMasteries: topicMasteries,
-        recentAttemptIds: recentAttemptIds,
-        defaultMastery: defaultMastery,
-        isDiagnostic: isDiagnostic,
-      );
-      if (next == null) break;
-      sequence.add(next);
-      served.add(next.id);
-    }
-
-    return sequence;
   }
 
   static QuizQuestion _pickLeastRecent(
