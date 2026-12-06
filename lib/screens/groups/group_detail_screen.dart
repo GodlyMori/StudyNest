@@ -699,6 +699,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                               button: true,
                               label: _group.isJoined ? 'Open Group Chat' : 'Join Group',
                               child: ElevatedButton.icon(
+                                key: const Key('group_join_or_chat_button'),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: _group.isJoined
                                       ? AppColors.primary

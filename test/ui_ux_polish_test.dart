@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +29,7 @@ import 'package:study_nest/screens/recommendations/recommendations_hub_screen.da
 import 'package:study_nest/services/group_service.dart';
 import 'package:study_nest/services/mastery_service.dart';
 import 'package:study_nest/services/material_download_service.dart';
+import 'package:study_nest/services/material_file_storage_io.dart';
 import 'package:study_nest/services/network_service.dart';
 import 'package:study_nest/services/owl_chat_service.dart';
 import 'package:study_nest/services/planner_service.dart';
@@ -66,9 +68,13 @@ class _MockGoTrue extends Fake implements GoTrueClient {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory tempStorageDir;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    tempStorageDir =
+        await Directory.systemTemp.createTemp('studynest_polish_test_');
+    setCustomStorageDirectoryForTest(tempStorageDir);
     SupabaseService.instance.mockClient = null;
     SupabaseService.instance.mockCurrentUser = null;
     SupabaseService.instance.initializedForTesting = false;
@@ -81,6 +87,12 @@ void main() {
   });
 
   tearDown(() {
+    setCustomStorageDirectoryForTest(null);
+    if (tempStorageDir.existsSync()) {
+      try {
+        tempStorageDir.deleteSync(recursive: true);
+      } catch (_) {}
+    }
     SupabaseService.instance.mockClient = null;
     SupabaseService.instance.mockCurrentUser = null;
     SupabaseService.instance.initializedForTesting = false;
@@ -622,7 +634,7 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: GroupDetailScreen(group: group)));
       await tester.pumpAndSettle();
 
-      final btnFinder = find.widgetWithText(ElevatedButton, 'Join Group');
+      final btnFinder = find.byKey(const Key('group_join_or_chat_button'));
       expect(btnFinder, findsOneWidget);
       final renderSize = tester.getSize(btnFinder);
       expect(renderSize.height, 52.0);
