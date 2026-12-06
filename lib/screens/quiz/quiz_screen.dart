@@ -757,7 +757,7 @@ class _QuizScreenState extends State<QuizScreen> {
 
     return PopScope(
       canPop: _isFinishing,
-      onPopInvokedWithResult: (didPop, _) {
+      onPopInvoked: (didPop) {
         if (!didPop) {
           _confirmAndLeaveQuiz();
         }
