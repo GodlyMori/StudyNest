@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_assets.dart';
 import '../../theme/app_theme.dart';
@@ -214,13 +215,15 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    CustomPaint(
-                      key: const Key('score_ring_paint'),
-                      size: const Size(120, 120),
-                      painter: ScoreArcPainter(
-                        fraction: widget.score.clamp(0, 100) / 100.0,
-                        trackColor: c.border,
-                        progressColor: c.amber,
+                    ExcludeSemantics(
+                      child: CustomPaint(
+                        key: const Key('score_ring_paint'),
+                        size: const Size(120, 120),
+                        painter: ScoreArcPainter(
+                          fraction: widget.score.clamp(0, 100) / 100.0,
+                          trackColor: c.border,
+                          progressColor: c.amberDark,
+                        ),
                       ),
                     ),
                     Column(
@@ -437,29 +440,47 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                         color: AppColors.textLightMuted,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     Semantics(
                       button: true,
                       label: 'Start recommended review plan',
-                      child: GestureDetector(
-                        onTap: () {
-                          // Actually start the plan (navigates to Materials per Figma)
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => MaterialsScreen(
-                                recommendations: _recommendations.isNotEmpty
-                                    ? _recommendations
-                                    : null,
+                      excludeSemantics: true,
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(AppRadii.chip),
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            // Actually start the plan (navigates to Materials per Figma)
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => MaterialsScreen(
+                                  recommendations: _recommendations.isNotEmpty
+                                      ? _recommendations
+                                      : null,
+                                ),
+                              ),
+                            );
+                          },
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: AppSizes.touchTargetAndroid,
+                              minHeight: AppSizes.touchTargetAndroid,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 12,
+                              ),
+                              child: Text(
+                                'Start plan',
+                                style: textStyles.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: c.amber,
+                                ),
                               ),
                             ),
-                          );
-                        },
-                        child: Text(
-                          'Start plan',
-                          style: textStyles.bodySmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: c.amber,
                           ),
                         ),
                       ),
@@ -468,14 +489,17 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                 ),
               ),
 
-              const SizedBox(height: 28),
+              const SizedBox(height: 24),
 
               // ML Recommendations Hub Header (clickable)
               Semantics(
                 button: true,
                 label: 'Open ML Recommendations Hub',
-                child: GestureDetector(
+                excludeSemantics: true,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppRadii.chip),
                   onTap: () {
+                    HapticFeedback.selectionClick();
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -486,13 +510,22 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                       ),
                     ).then((_) => _loadRecommendations());
                   },
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'ML Recommendations Hub',
-                        style: TextStyle(
-                          fontSize: 18,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: AppSizes.touchTargetAndroid,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'ML Recommendations Hub',
+                            style: TextStyle(
+                              fontSize: 18,
                           fontWeight: FontWeight.bold,
                           color: context.textColor,
                         ),
@@ -500,11 +533,13 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                       Icon(
                         Icons.arrow_forward_ios,
                         size: 14,
-                        color: AppColors.textSecondary,
+                        color: context.textSecondaryColor,
                       ),
                     ],
                   ),
                 ),
+                ),
+              ),
               ),
               const SizedBox(height: 12),
 
@@ -525,7 +560,7 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                       subtitle: '${item.priority}, ${item.timeEstimate}',
                       actionLabel: 'Retake',
                       actionColor: item.priority == 'High priority'
-                          ? c.error
+                          ? c.errorText
                           : c.emeraldText,
                       subject: item.subject,
                       topic: item.topic,
@@ -591,9 +626,9 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                 const SizedBox(height: 4),
                 Text(
                   subtitle,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: AppColors.textSecondary,
+                    color: context.textSecondaryColor,
                   ),
                 ),
               ],
@@ -602,8 +637,11 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
           Semantics(
             button: true,
             label: 'Retake $subject quiz',
-            child: GestureDetector(
+            excludeSemantics: true,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadii.chip),
               onTap: () {
+                HapticFeedback.lightImpact();
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -614,12 +652,22 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                   ),
                 ).then((_) => _loadRecommendations());
               },
-              child: Text(
-                actionLabel,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: actionColor,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: AppSizes.touchTargetAndroid,
+                  minHeight: AppSizes.touchTargetAndroid,
+                ),
+                child: Container(
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  child: Text(
+                    actionLabel,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: actionColor,
+                    ),
+                  ),
                 ),
               ),
             ),

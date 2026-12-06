@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_assets.dart';
 import '../../data/study_materials.dart';
@@ -6,7 +7,6 @@ import '../../models/study_material.dart';
 import '../../services/material_download_service.dart';
 import '../../services/recommendation_engine.dart';
 import '../../widgets/empty_state_view.dart';
-import '../../widgets/study_components.dart';
 import '../owl_chat/owl_chat_screen.dart';
 import 'material_detail_screen.dart';
 
@@ -366,7 +366,7 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
                 Text(
                   'Ranked by your latest quiz recommendations',
                   style: context.textStyles.bodySmall?.copyWith(
-                    fontSize: 11,
+                    fontSize: 12,
                     color: c.textSecondary,
                   ),
                 ),
@@ -377,12 +377,16 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
           TextButton(
             key: const Key('show_all_materials_button'),
             style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              minimumSize: const Size(
+                AppSizes.touchTargetAndroid,
+                AppSizes.touchTargetIos,
+              ),
+              tapTargetSize: MaterialTapTargetSize.padded,
               foregroundColor: c.amberDark,
             ),
             onPressed: () {
+              HapticFeedback.selectionClick();
               setState(() {
                 _isFocusedOnRecommendations = false;
               });
@@ -415,356 +419,461 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
     }).toList();
 
     final c = context.colors;
-    return Scaffold(
-      backgroundColor: c.scaffoldBackground,
-      body: SafeArea(
-        child: StudyPageBody(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.pageGutter,
-            vertical: AppSpacing.md,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        if (Navigator.canPop(context)) ...[
-                          Semantics(
-                            button: true,
-                            label: 'Back',
-                            child: IconButton(
-                              tooltip: 'Back',
-                              icon: Icon(Icons.arrow_back, color: context.textColor),
-                              onPressed: () => Navigator.pop(context),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-                        Expanded(
-                          child: Text(
-                            'Study Materials',
-                            overflow: TextOverflow.ellipsis,
+    Widget buildMaterialCard(StudyMaterial material) {
+      final isDownloaded = _downloadedIds.contains(material.id);
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12.0),
+        child: Semantics(
+          button: true,
+          label: 'Open ${material.title}',
+          child: Material(
+            color: context.cardColor,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                _openMaterialDetail(material);
+              },
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 84),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadii.card),
+                  border: Border.all(
+                    color: c.border,
+                    width: AppBorders.hairline,
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            material.title,
                             style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
                               color: context.textColor,
                             ),
                           ),
+                          const SizedBox(height: 4),
+                          Text(
+                            material.meta,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          isDownloaded ? 'Saved for offline' : 'Not saved',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: isDownloaded
+                                ? c.emeraldText
+                                : c.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          tooltip: isDownloaded
+                              ? 'Saved for offline (Tap to remove)'
+                              : 'Save for offline',
+                          icon: Icon(
+                            isDownloaded
+                                ? Icons.check_circle
+                                : Icons.download_outlined,
+                            size: 20,
+                            color: isDownloaded ? c.emeraldUi : c.textSecondary,
+                          ),
+                          onPressed: () {
+                            HapticFeedback.lightImpact();
+                            _toggleDownload(material);
+                          },
                         ),
                       ],
                     ),
-                  ),
-                  Semantics(
-                    button: true,
-                    label: 'Chat with Owl AI',
-                    child: GestureDetector(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const OwlChatScreen(),
-                          ),
-                        );
-                      },
-                      child: SizedBox(
-                        width: 46,
-                        height: 46,
-                        child: Image.asset(
-                          AppAssets.owlReading,
-                          fit: BoxFit.contain,
-                          excludeFromSemantics: true,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const SizedBox(),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 16),
-
-              // Focused Recommendation Plan Banner
-              if (_isFocusedOnRecommendations) _buildFocusedPlanBanner(context),
-
-              // Working Search Bar
-              Container(
-                height: 48,
-                decoration: BoxDecoration(
-                  color: context.cardColor,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: context.borderColor),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.search,
-                      size: 20,
-                      color: AppColors.textSecondary,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _searchController,
-                        decoration: const InputDecoration(
-                          hintText: 'Search notes, cheat sheets…',
-                          labelText: 'Search study materials',
-                          hintStyle: TextStyle(
-                            fontSize: 14,
-                            color: AppColors.textSecondary,
-                          ),
-                          border: InputBorder.none,
-                          isDense: true,
-                          contentPadding: EdgeInsets.symmetric(vertical: 12),
-                        ),
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: context.textColor,
-                        ),
-                        onChanged: (value) {
-                          setState(() {
-                            _searchQuery = value;
-                          });
-                        },
-                      ),
-                    ),
-                    if (_searchQuery.isNotEmpty)
-                      Semantics(
-                        button: true,
-                        label: 'Clear search',
-                        child: GestureDetector(
-                          onTap: _clearSearch,
-                          child: const Padding(
-                            padding: EdgeInsets.all(4.0),
-                            child: Icon(
-                              Icons.close,
-                              size: 18,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ),
-                      ),
                   ],
                 ),
               ),
+            ),
+          ),
+        ),
+      );
+    }
 
-              const SizedBox(height: 16),
-
-              // Category Filter Pills
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: List.generate(_categories.length, (index) {
-                    final isSelected = _selectedCategoryIndex == index;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 10.0),
-                      child: Semantics(
-                        button: true,
-                        selected: isSelected,
-                        label: '${_categories[index]} category',
-                        child: GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _selectedCategoryIndex = index;
-                            });
-                          },
-                          child: Container(
-                            height: 34,
-                            padding: const EdgeInsets.symmetric(horizontal: 18),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? (context.isDark ? AppColors.accent : AppColors.backgroundDark)
-                                  : context.cardColor,
-                              borderRadius: BorderRadius.circular(17),
-                              border: Border.all(
-                                color: isSelected
-                                    ? Colors.transparent
-                                    : context.borderColor,
-                              ),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              _categories[index],
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: isSelected
-                                    ? (context.isDark ? AppColors.textDark : Colors.white)
-                                    : context.textColor,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              // Materials List or No-Results State
-              if (_isLoading)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
-                    child: CircularProgressIndicator(color: AppColors.primary),
-                  ),
-                )
-              else if (filteredMaterials.isEmpty)
-                if (_isFocusedOnRecommendations && _recommendedMaterials.isEmpty)
-                  EmptyStateView(
-                    icon: Icons.quiz_outlined,
-                    title: 'No study materials for ${widget.recommendations?.first.topic ?? "this topic"}',
-                    message:
-                        'Study materials for ${widget.recommendations?.first.topic ?? "this topic"} (${widget.recommendations?.first.subject ?? ""}) are coming soon. Practice questions are available in the quiz bank.',
-                    actionLabel: 'Retake Quiz in Hub',
-                    onAction: () {
-                      if (Navigator.canPop(context)) {
-                        Navigator.pop(context);
-                      } else {
-                        setState(() => _isFocusedOnRecommendations = false);
-                      }
-                    },
-                  )
-                else
-                  EmptyStateView(
-                    icon: selectedCategory == 'Downloaded'
-                        ? Icons.download_done_outlined
-                        : Icons.search_off_rounded,
-                    title: selectedCategory == 'Downloaded'
-                        ? 'No downloaded materials'
-                        : 'No materials match your search',
-                    message: selectedCategory == 'Downloaded'
-                        ? 'Download materials to study offline without an internet connection.'
-                        : 'Try adjusting your search query or switching categories.',
-                    actionLabel: selectedCategory == 'Downloaded'
-                        ? 'Browse Materials'
-                        : (_isFocusedOnRecommendations ? 'Show all materials' : 'Clear search'),
-                    onAction: () {
-                      if (selectedCategory == 'Downloaded') {
-                        setState(() => _selectedCategoryIndex = 0);
-                      } else if (_isFocusedOnRecommendations && _searchQuery.isEmpty) {
-                        setState(() => _isFocusedOnRecommendations = false);
-                      } else {
-                        _clearSearch();
-                      }
-                    },
-                  )
-              else
-                ...filteredMaterials.map((material) {
-                  final isDownloaded = _downloadedIds.contains(material.id);
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 12.0),
-                    child: Semantics(
-                      button: true,
-                      label: 'Open ${material.title}',
-                      child: Material(
-                        color: context.cardColor,
-                        borderRadius: BorderRadius.circular(16),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(16),
-                          onTap: () => _openMaterialDetail(material),
-                          child: Container(
-                            constraints: const BoxConstraints(minHeight: 84),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(AppRadii.card),
-                              border: Border.all(color: c.border, width: AppBorders.hairline),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        material.title,
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w600,
+    final headerSection = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+                        // Header
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  if (Navigator.canPop(context)) ...[
+                                    Semantics(
+                                      button: true,
+                                      label: 'Back',
+                                      excludeSemantics: true,
+                                      child: IconButton(
+                                        tooltip: 'Back',
+                                        icon: Icon(
+                                          Icons.arrow_back,
                                           color: context.textColor,
                                         ),
+                                        onPressed: () {
+                                          HapticFeedback.selectionClick();
+                                          Navigator.pop(context);
+                                        },
                                       ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        material.meta,
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          color: AppColors.textSecondary,
-                                        ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                  ],
+                                  Expanded(
+                                    child: Text(
+                                      'Study Materials',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.bold,
+                                        color: context.textColor,
                                       ),
-                                    ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Semantics(
+                              button: true,
+                              label: 'Chat with Owl AI',
+                              excludeSemantics: true,
+                              child: Material(
+                                color: Colors.transparent,
+                                shape: const CircleBorder(),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: () {
+                                    HapticFeedback.lightImpact();
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) =>
+                                            const OwlChatScreen(),
+                                      ),
+                                    );
+                                  },
+                                  child: SizedBox(
+                                    width: AppSizes.touchTargetAndroid,
+                                    height: AppSizes.touchTargetAndroid,
+                                    child: Image.asset(
+                                      AppAssets.owlReading,
+                                      fit: BoxFit.contain,
+                                      excludeFromSemantics: true,
+                                      errorBuilder:
+                                          (context, error, stackTrace) =>
+                                              const SizedBox(),
+                                    ),
                                   ),
                                 ),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      isDownloaded
-                                          ? 'Saved for offline'
-                                          : 'Not saved',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                        color: isDownloaded
-                                            ? c.emeraldText
-                                            : c.textSecondary,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    IconButton(
-                                      tooltip: isDownloaded
-                                          ? 'Saved for offline (Tap to remove)'
-                                          : 'Save for offline',
-                                      icon: Icon(
-                                        isDownloaded
-                                            ? Icons.check_circle
-                                            : Icons.download_outlined,
-                                        size: 20,
-                                        color: isDownloaded
-                                            ? c.emerald
-                                            : c.textSecondary,
-                                      ),
-                                      onPressed: () => _toggleDownload(material),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                              ),
                             ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // Focused Recommendation Plan Banner
+                        if (_isFocusedOnRecommendations)
+                          _buildFocusedPlanBanner(context),
+
+                        // Working Search Bar
+                        Container(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          decoration: BoxDecoration(
+                            color: context.cardColor,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: c.inputBorder),
+                          ),
+                          padding: const EdgeInsets.only(left: 16, right: 4),
+                          child: Row(
+                            children: [
+                              ExcludeSemantics(
+                                child: Icon(
+                                  Icons.search,
+                                  size: 20,
+                                  color: c.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Semantics(
+                                  textField: true,
+                                  label: 'Search study materials',
+                                  child: TextField(
+                                    controller: _searchController,
+                                    decoration: InputDecoration(
+                                      hintText: 'Search notes, cheat sheets…',
+                                      hintStyle: TextStyle(
+                                        fontSize: 14,
+                                        color: c.textSecondary,
+                                      ),
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      filled: false,
+                                      isDense: true,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(vertical: 12),
+                                    ),
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      color: context.textColor,
+                                    ),
+                                    onChanged: (value) {
+                                      setState(() {
+                                        _searchQuery = value;
+                                      });
+                                    },
+                                  ),
+                                ),
+                              ),
+                              if (_searchQuery.isNotEmpty)
+                                Semantics(
+                                  button: true,
+                                  label: 'Clear search',
+                                  excludeSemantics: true,
+                                  child: IconButton(
+                                    tooltip: 'Clear search',
+                                    onPressed: () {
+                                      HapticFeedback.selectionClick();
+                                      _clearSearch();
+                                    },
+                                    icon: Icon(
+                                      Icons.close,
+                                      size: 20,
+                                      color: c.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // Category Filter Pills (>=44pt touch height)
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: List.generate(_categories.length, (index) {
+                              final isSelected = _selectedCategoryIndex == index;
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 10.0),
+                                child: Semantics(
+                                  button: true,
+                                  selected: isSelected,
+                                  label: '${_categories[index]} category',
+                                  excludeSemantics: true,
+                                  child: Material(
+                                    color: isSelected
+                                        ? (context.isDark
+                                            ? AppColors.accent
+                                            : AppColors.backgroundDark)
+                                        : context.cardColor,
+                                    borderRadius: BorderRadius.circular(22),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(22),
+                                      onTap: () {
+                                        HapticFeedback.selectionClick();
+                                        setState(() {
+                                          _selectedCategoryIndex = index;
+                                        });
+                                      },
+                                      child: Container(
+                                        constraints: const BoxConstraints(
+                                          minWidth: AppSizes.touchTargetIos,
+                                          minHeight: AppSizes.touchTargetIos,
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 18,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          borderRadius:
+                                              BorderRadius.circular(22),
+                                          border: Border.all(
+                                            color: isSelected
+                                                ? Colors.transparent
+                                                : context.borderColor,
+                                          ),
+                                        ),
+                                        alignment: Alignment.center,
+                                        child: Text(
+                                          _categories[index],
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: isSelected
+                                                ? (context.isDark
+                                                    ? AppColors.textDark
+                                                    : AppColors.textLight)
+                                                : context.textColor,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                      ],
+                    );
+
+    final emptySection = _isFocusedOnRecommendations &&
+            _recommendedMaterials.isEmpty
+        ? EmptyStateView(
+            icon: Icons.quiz_outlined,
+            title:
+                'No study materials for ${widget.recommendations?.first.topic ?? "this topic"}',
+            message:
+                'Study materials for ${widget.recommendations?.first.topic ?? "this topic"} (${widget.recommendations?.first.subject ?? ""}) are coming soon. Practice questions are available in the quiz bank.',
+            actionLabel: 'Retake Quiz in Hub',
+            onAction: () {
+              if (Navigator.canPop(context)) {
+                Navigator.pop(context);
+              } else {
+                setState(() => _isFocusedOnRecommendations = false);
+              }
+            },
+          )
+        : EmptyStateView(
+            icon: selectedCategory == 'Downloaded'
+                ? Icons.download_done_outlined
+                : Icons.search_off_rounded,
+            title: selectedCategory == 'Downloaded'
+                ? 'No downloaded materials'
+                : 'No materials match your search',
+            message: selectedCategory == 'Downloaded'
+                ? 'Download materials to study offline without an internet connection.'
+                : 'Try adjusting your search query or switching categories.',
+            actionLabel: selectedCategory == 'Downloaded'
+                ? 'Browse Materials'
+                : (_isFocusedOnRecommendations
+                    ? 'Show all materials'
+                    : 'Clear search'),
+            onAction: () {
+              if (selectedCategory == 'Downloaded') {
+                setState(() => _selectedCategoryIndex = 0);
+              } else if (_isFocusedOnRecommendations &&
+                  _searchQuery.isEmpty) {
+                setState(() => _isFocusedOnRecommendations = false);
+              } else {
+                _clearSearch();
+              }
+            },
+          );
+
+    final footerNotice = Center(
+      child: Text(
+        'Saved offline files work without wifi.',
+        style: TextStyle(
+          fontSize: 13,
+          color: c.textSecondary,
+        ),
+      ),
+    );
+
+    final useSliverList = !_isLoading && filteredMaterials.length > 15;
+
+    return Scaffold(
+      backgroundColor: c.scaffoldBackground,
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
+            child: useSliverList
+                ? CustomScrollView(
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.pageGutter,
+                          AppSpacing.md,
+                          AppSpacing.pageGutter,
+                          0,
+                        ),
+                        sliver: SliverToBoxAdapter(child: headerSection),
+                      ),
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.pageGutter,
+                        ),
+                        sliver: SliverList(
+                          delegate: SliverChildBuilderDelegate(
+                            (context, index) =>
+                                buildMaterialCard(filteredMaterials[index]),
+                            childCount: filteredMaterials.length,
                           ),
                         ),
                       ),
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.pageGutter,
+                          8,
+                          AppSpacing.pageGutter,
+                          24,
+                        ),
+                        sliver: SliverToBoxAdapter(child: footerNotice),
+                      ),
+                    ],
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.pageGutter,
+                      vertical: AppSpacing.md,
                     ),
-                  );
-                }),
-
-              const SizedBox(height: 20),
-
-              // Bottom Notice
-              const Center(
-                child: Text(
-                  'Saved offline files work without wifi.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textSecondary,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        headerSection,
+                        if (_isLoading)
+                          const Center(
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(vertical: 40),
+                              child: CircularProgressIndicator(
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          )
+                        else if (filteredMaterials.isEmpty)
+                          emptySection
+                        else
+                          ...filteredMaterials.map(buildMaterialCard),
+                        const SizedBox(height: 8),
+                        footerNotice,
+                        const SizedBox(height: 8),
+                      ],
+                    ),
                   ),
-                ),
-              ),
-
-              const SizedBox(height: 24),
-            ],
           ),
         ),
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants/app_colors.dart';
@@ -82,16 +83,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _setPushNotifications(bool val) async {
+    HapticFeedback.selectionClick();
     setState(() => _pushNotifications = val);
     await NotificationService.setPushNotificationsEnabled(val);
   }
 
   Future<void> _setStudyReminders(bool val) async {
+    HapticFeedback.selectionClick();
     setState(() => _studyReminders = val);
     await NotificationService.setStudyRemindersEnabled(val);
   }
 
   Future<void> _setDarkMode(bool val) async {
+    HapticFeedback.selectionClick();
     setState(() => _darkMode = val);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyDarkMode, val);
@@ -313,16 +317,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 label: 'Delete Account',
                 excludeSemantics: true,
                 child: TextButton.icon(
-                  icon: const Icon(Icons.delete_outline, color: AppColors.error, size: 20),
-                  label: const Text(
+                  icon: Icon(Icons.delete_outline, color: context.errorTextColor, size: 20),
+                  label: Text(
                     'Delete Account',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.error,
+                      color: context.errorTextColor,
                     ),
                   ),
                   onPressed: () {
+                    HapticFeedback.mediumImpact();
                     Navigator.push(
                       context,
                       MaterialPageRoute(builder: (context) => const DeleteAccountScreen()),
@@ -466,7 +471,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Switch(
               key: switchKey,
               value: value,
-              activeColor: AppColors.accent,
+              activeColor: context.amberAccentTextColor,
               onChanged: onChanged,
             ),
           ],
@@ -503,8 +508,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 color: context.textColor,
               ),
             ),
-            trailing: Icon(Icons.chevron_right, color: context.textSecondaryColor),
-            onTap: onTap,
+            trailing: ExcludeSemantics(
+              child: Icon(Icons.chevron_right, color: context.textSecondaryColor),
+            ),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onTap();
+            },
           ),
         ),
       ),

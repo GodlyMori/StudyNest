@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../constants/app_colors.dart';
+import '../../widgets/study_components.dart';
 import '../../data/quiz_questions.dart';
 import '../../models/group_challenge.dart';
 import '../../models/study_group.dart';
@@ -164,15 +166,25 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              minimumSize: Size.zero,
-              backgroundColor: AppColors.error,
-              foregroundColor: Colors.white,
+              minimumSize: const Size(
+                AppSizes.touchTargetAndroid,
+                AppSizes.touchTargetIos,
+              ),
+              backgroundColor: context.isDark
+                  ? context.colors.error
+                  : AppColors.errorInkLight,
+              foregroundColor: context.isDark
+                  ? AppColors.navy
+                  : AppColors.textLight,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
-            onPressed: () => Navigator.pop(dialogContext, true),
+            onPressed: () {
+              HapticFeedback.mediumImpact();
+              Navigator.pop(dialogContext, true);
+            },
             child: const Text('Leave'),
           ),
         ],
@@ -435,9 +447,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                 ),
                 Text(
                   entry.role,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textSecondary,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: context.textSecondaryColor,
                   ),
                 ),
               ],
@@ -447,24 +459,24 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: AppColors.success.withOpacity(0.12),
+                color: context.emeraldTintColor,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
                 '${entry.averageScore!.toStringAsFixed(0)}% avg (${entry.quizCount} quiz${entry.quizCount > 1 ? 'zes' : ''})',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.success,
+                  color: context.emeraldTextColor,
                 ),
               ),
             )
           else
-            const Text(
+            Text(
               'No quizzes yet',
               style: TextStyle(
                 fontSize: 12,
-                color: AppColors.textSecondary,
+                color: context.textSecondaryColor,
                 fontStyle: FontStyle.italic,
               ),
             ),
@@ -492,35 +504,25 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.1),
+                  color: context.surfaceMutedColor,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   '${challenge.subject} • ${challenge.questionCount} Questions',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.primary,
+                    color: context.textOnMutedColor,
                   ),
                 ),
               ),
-              ElevatedButton(
-                key: Key('take_challenge_button_${challenge.id}'),
+              StudyButton(
+                buttonKey: Key('take_challenge_button_${challenge.id}'),
+                label: 'Take Challenge',
+                variant: StudyButtonVariant.primary,
+                size: StudyButtonSize.sm,
+                fullWidth: false,
                 onPressed: () => _takeChallenge(challenge),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.accent,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  elevation: 0,
-                  minimumSize: Size.zero,
-                ),
-                child: const Text(
-                  'Take Challenge',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                ),
               ),
             ],
           ),
@@ -751,15 +753,15 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
-                                color: AppColors.primary.withOpacity(0.1),
+                                color: context.surfaceMutedColor,
                                 borderRadius: BorderRadius.circular(8),
                               ),
-                              child: const Text(
+                              child: Text(
                                 'Leaderboard',
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.bold,
-                                  color: AppColors.primary,
+                                  color: context.textOnMutedColor,
                                 ),
                               ),
                             ),
@@ -767,10 +769,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                         ),
                         TextButton(
                           onPressed: _openInviteUsers,
-                          child: const Text(
+                          child: Text(
                             '+ Invite',
                             style: TextStyle(
-                              color: AppColors.accentDark,
+                              color: context.amberAccentTextColor,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -882,16 +884,23 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                     ),
                     const SizedBox(height: 8),
 
-                    GestureDetector(
-                      onTap: _openChat,
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: context.cardColor,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: context.borderColor),
-                        ),
+                    Material(
+                      color: context.cardColor,
+                      borderRadius: BorderRadius.circular(16),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          _openChat();
+                        },
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: context.borderColor),
+                          ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -954,6 +963,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                         ),
                       ),
                     ),
+                    ),
 
                     if (_group.isJoined) ...[
                       const SizedBox(height: 24),
@@ -961,8 +971,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                         width: double.infinity,
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.error,
-                            side: const BorderSide(color: AppColors.error),
+                            foregroundColor: context.errorTextColor,
+                            side: BorderSide(color: context.errorTextColor),
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),

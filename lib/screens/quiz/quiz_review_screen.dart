@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../constants/app_colors.dart';
 import '../../data/quiz_questions.dart';
 import '../../models/question_review_item.dart';
@@ -122,7 +123,10 @@ class QuizReviewScreen extends StatelessWidget {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.accent,
                     foregroundColor: AppColors.textDark,
-                    minimumSize: Size.zero,
+                    minimumSize: const Size(
+                      AppSizes.touchTargetAndroid,
+                      AppSizes.touchTargetIos,
+                    ),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 24,
                       vertical: 12,
@@ -131,7 +135,10 @@ class QuizReviewScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  onPressed: () => _retakeQuiz(context),
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    _retakeQuiz(context);
+                  },
                   child: const Text(
                     'Retake Quiz',
                     style: TextStyle(fontWeight: FontWeight.bold),
@@ -234,7 +241,9 @@ class QuizReviewScreen extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: missedCount > 0 ? AppColors.error : AppColors.success,
+                      color: missedCount > 0
+                          ? context.errorTextColor
+                          : context.emeraldTextColor,
                     ),
                   ),
                 ],
@@ -316,7 +325,9 @@ class QuizReviewScreen extends StatelessWidget {
     final cardBorderColor = isCorrect
         ? context.borderColor
         : AppColors.error.withOpacity(0.5);
-    final statusColor = isCorrect ? AppColors.success : AppColors.error;
+    final statusColor = isCorrect
+        ? context.emeraldTextColor
+        : context.errorTextColor;
     final statusText = isCorrect ? 'Correct' : 'Missed';
     final formattedTime = _formatTime(item.timeTakenMs);
     final hintLabel = item.hintUsed ? 'Hint used' : 'No hint';
@@ -344,10 +355,10 @@ class QuizReviewScreen extends StatelessWidget {
                 ),
                 child: Text(
                   item.question.topic,
-                  style: const TextStyle(
-                    fontSize: 11,
+                  style: TextStyle(
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.textSecondary,
+                    color: context.textOnMutedColor,
                   ),
                 ),
               ),
@@ -355,23 +366,25 @@ class QuizReviewScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: isCorrect
-                      ? (context.isDark ? AppColors.success.withOpacity(0.2) : AppColors.successLight)
-                      : (context.isDark ? AppColors.error.withOpacity(0.2) : AppColors.errorLight),
+                      ? context.emeraldTintColor
+                      : context.errorTintColor,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      isCorrect ? Icons.check_circle : Icons.cancel,
-                      size: 14,
-                      color: statusColor,
+                    ExcludeSemantics(
+                      child: Icon(
+                        isCorrect ? Icons.check_circle : Icons.cancel,
+                        size: 14,
+                        color: statusColor,
+                      ),
                     ),
                     const SizedBox(width: 4),
                     Text(
                       statusText,
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: statusColor,
                       ),
@@ -392,18 +405,20 @@ class QuizReviewScreen extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
-                    Icons.timer_outlined,
-                    size: 13,
-                    color: AppColors.textSecondary,
+                  ExcludeSemantics(
+                    child: Icon(
+                      Icons.timer_outlined,
+                      size: 13,
+                      color: context.textSecondaryColor,
+                    ),
                   ),
                   const SizedBox(width: 4),
                   Text(
                     'Time: $formattedTime',
-                    style: const TextStyle(
-                      fontSize: 11,
+                    style: TextStyle(
+                      fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: AppColors.textSecondary,
+                      color: context.textSecondaryColor,
                     ),
                   ),
                 ],
@@ -411,24 +426,24 @@ class QuizReviewScreen extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    item.hintUsed
-                        ? Icons.lightbulb_outline
-                        : Icons.lightbulb_outlined,
-                    size: 13,
-                    color: item.hintUsed
-                        ? AppColors.accentDark
-                        : AppColors.textSecondary,
+                  ExcludeSemantics(
+                    child: Icon(
+                      Icons.lightbulb_outlined,
+                      size: 13,
+                      color: item.hintUsed
+                          ? context.amberAccentTextColor
+                          : context.textSecondaryColor,
+                    ),
                   ),
                   const SizedBox(width: 4),
                   Text(
                     hintLabel,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.w500,
                       color: item.hintUsed
-                          ? AppColors.accentDark
-                          : AppColors.textSecondary,
+                          ? context.amberAccentTextColor
+                          : context.textSecondaryColor,
                     ),
                   ),
                 ],
@@ -535,12 +550,12 @@ class QuizReviewScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Explanation',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.textSecondary,
+                    color: context.textOnMutedColor,
                   ),
                 ),
                 const SizedBox(height: 4),

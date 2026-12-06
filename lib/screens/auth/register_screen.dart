@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../constants/app_colors.dart';
+import '../../widgets/study_components.dart';
 import '../../services/supabase_service.dart';
 import '../../services/guest_score_service.dart';
 import '../../services/attempt_sync_service.dart';
@@ -135,38 +137,54 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return Scaffold(
       backgroundColor: context.scaffoldBackgroundColor,
       appBar: AppBar(
-        leadingWidth: 100,
+        leadingWidth: 108,
         leading: Semantics(
           button: true,
           label: 'Back',
-          child: GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: const Padding(
-              padding: EdgeInsets.only(left: 20.0),
-              child: Row(
-                children: [
-                  Icon(Icons.arrow_back, size: 18, color: AppColors.textSecondary),
-                  SizedBox(width: 4),
-                  Text(
-                    'Back',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: AppColors.textSecondary,
-                      fontWeight: FontWeight.w500,
+          excludeSemantics: true,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadii.chip),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              Navigator.pop(context);
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: AppSizes.touchTargetAndroid,
+                minHeight: AppSizes.touchTargetAndroid,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 20.0, right: 8.0),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.arrow_back,
+                      size: 18,
+                      color: context.textSecondaryColor,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 4),
+                    Text(
+                      'Back',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: context.textSecondaryColor,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        child: FocusTraversalGroup(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               const SizedBox(height: 12),
               Text(
                 'Create your account',
@@ -177,11 +195,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Join StudyNest and start learning smarter.',
                 style: TextStyle(
                   fontSize: 14,
-                  color: AppColors.textSecondary,
+                  color: context.textSecondaryColor,
                 ),
               ),
 
@@ -200,10 +218,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
               TextField(
                 key: const Key('register_name_field'),
                 controller: _nameController,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Full name',
                   hintText: 'Alvin Legarbes',
-                  prefixIcon: Icon(Icons.person_outline, size: 20, color: AppColors.textSecondary),
+                  prefixIcon: ExcludeSemantics(
+                    child: Icon(
+                      Icons.person_outline,
+                      size: 20,
+                      color: context.textSecondaryColor,
+                    ),
+                  ),
                 ),
               ),
 
@@ -223,10 +247,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 key: const Key('register_email_field'),
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Email',
                   hintText: 'you@example.com',
-                  prefixIcon: Icon(Icons.mail_outline, size: 20, color: AppColors.textSecondary),
+                  prefixIcon: ExcludeSemantics(
+                    child: Icon(
+                      Icons.mail_outline,
+                      size: 20,
+                      color: context.textSecondaryColor,
+                    ),
+                  ),
                 ),
               ),
 
@@ -249,15 +279,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 decoration: InputDecoration(
                   labelText: 'Password',
                   hintText: 'Choose a password',
-                  prefixIcon: const Icon(Icons.lock_outline, size: 20, color: AppColors.textSecondary),
+                  prefixIcon: ExcludeSemantics(
+                    child: Icon(
+                      Icons.lock_outline,
+                      size: 20,
+                      color: context.textSecondaryColor,
+                    ),
+                  ),
                   suffixIcon: IconButton(
                     tooltip: _obscurePassword ? 'Show password' : 'Hide password',
                     icon: Icon(
                       _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                       size: 20,
-                      color: AppColors.textSecondary,
+                      color: context.textSecondaryColor,
                     ),
                     onPressed: () {
+                      HapticFeedback.selectionClick();
                       setState(() {
                         _obscurePassword = !_obscurePassword;
                       });
@@ -268,125 +305,69 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
               if (_confirmationRequired) ...[
                 const SizedBox(height: 16),
-                Container(
+                KeyedSubtree(
                   key: const Key('register_confirmation_banner'),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppColors.successLight,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.success.withOpacity(0.3)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.mark_email_read_outlined, color: AppColors.success, size: 20),
-                          SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Check your inbox to confirm your email',
-                              style: TextStyle(
-                                color: AppColors.success,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
+                  child: StudyAlert(
+                    tone: StudyAlertTone.success,
+                    icon: Icons.mark_email_read_outlined,
+                    message: 'Check your inbox to confirm your email',
+                    action: StudyButton(
+                      buttonKey: const Key('register_back_to_login_button'),
+                      label: 'Back to log in',
+                      variant: StudyButtonVariant.outline,
+                      size: StudyButtonSize.sm,
+                      fullWidth: false,
+                      onPressed: () {
+                        Navigator.pushReplacement(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const LoginScreen(),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      TextButton(
-                        key: const Key('register_back_to_login_button'),
-                        style: TextButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        onPressed: () {
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const LoginScreen(),
-                            ),
-                          );
-                        },
-                        child: Text(
-                          'Back to log in',
-                          style: TextStyle(
-                            color: context.textColor,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                    ],
+                        );
+                      },
+                    ),
                   ),
                 ),
               ],
 
               if (_errorMessage != null) ...[
                 const SizedBox(height: 14),
-                Text(
-                  _errorMessage!,
-                  key: const Key('register_error_text'),
-                  style: const TextStyle(
-                    color: AppColors.error,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _errorMessage!,
+                    key: const Key('register_error_text'),
+                    style: TextStyle(
+                      color: context.errorTextColor,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ],
 
-              const SizedBox(height: 36),
+              const SizedBox(height: 28),
 
               // Create Account Button (Amber)
-              SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
-                  key: const Key('register_submit_button'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accent,
-                    foregroundColor: AppColors.textDark,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    elevation: 0,
-                  ),
-                  onPressed: _isLoading ? null : _handleRegister,
-                  child: Semantics(
-                    button: true,
-                    label: 'Create Account',
-                    child: _isLoading
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.textDark,
-                            ),
-                          )
-                        : const Text(
-                            'Create Account',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                  ),
-                ),
+              StudyButton(
+                buttonKey: const Key('register_submit_button'),
+                label: 'Create Account',
+                isLoading: _isLoading,
+                onPressed: _handleRegister,
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
 
               // Login Link
               Center(
                 child: Semantics(
                   button: true,
                   label: 'Log in to existing account',
-                  child: GestureDetector(
+                  excludeSemantics: true,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppRadii.chip),
                     onTap: () {
+                      HapticFeedback.selectionClick();
                       Navigator.pushReplacement(
                         context,
                         MaterialPageRoute(
@@ -394,22 +375,31 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       );
                     },
-                    child: RichText(
-                      text: TextSpan(
-                        text: 'Already have an account? ',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: AppColors.textSecondary,
-                        ),
-                        children: [
-                          TextSpan(
-                            text: 'Log in',
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: AppSizes.touchTargetAndroid,
+                        minHeight: AppSizes.touchTargetAndroid,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        child: RichText(
+                          text: TextSpan(
+                            text: 'Already have an account? ',
                             style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: context.textColor,
+                              fontSize: 14,
+                              color: context.textSecondaryColor,
                             ),
+                            children: [
+                              TextSpan(
+                                text: 'Log in',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: context.textColor,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -417,6 +407,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

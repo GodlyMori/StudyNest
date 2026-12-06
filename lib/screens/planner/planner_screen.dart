@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_assets.dart';
 import '../../theme/app_theme.dart';
@@ -266,7 +267,10 @@ class _PlannerScreenState extends State<PlannerScreen> {
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                minimumSize: Size.zero,
+                minimumSize: const Size(
+                  AppSizes.touchTargetAndroid,
+                  AppSizes.touchTargetIos,
+                ),
                 backgroundColor: AppColors.accent,
                 foregroundColor: AppColors.textDark,
                 padding:
@@ -275,7 +279,10 @@ class _PlannerScreenState extends State<PlannerScreen> {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              onPressed: () => Navigator.pop(dialogContext, selectedGoal),
+              onPressed: () {
+                HapticFeedback.lightImpact();
+                Navigator.pop(dialogContext, selectedGoal);
+              },
               child: const Text('Save'),
             ),
           ],
@@ -301,521 +308,643 @@ class _PlannerScreenState extends State<PlannerScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Scaffold(
-      backgroundColor: c.scaffoldBackground,
-      body: SafeArea(
-        child: StudyPageBody(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.pageGutter,
-            vertical: AppSpacing.md,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header with Title, Notifications Bell Icon, and Owl Mascot
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    Widget buildSessionCard(StudySession session) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12.0),
+        child: Material(
+          color: context.cardColor,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            key: Key('session_card_${session.id}'),
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => _openEditSessionScreen(session),
+            onLongPress: () => _confirmDeleteSession(session),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: context.borderColor),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text(
-                      'Study Schedule',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: context.textColor,
-                      ),
-                    ),
-                  ),
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Semantics(
-                        button: true,
-                        label: 'View scheduled reminders',
-                        child: IconButton(
-                          tooltip: 'View scheduled reminders',
-                          icon: Icon(
-                            Icons.notifications_outlined,
-                            color: context.textColor,
-                            size: 24,
-                          ),
-                          onPressed: _openNotificationsList,
+                      Text(
+                        session.time,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: c.amberDark,
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      Semantics(
-                        button: true,
-                        label: 'Chat with Owl AI',
-                        child: GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const OwlChatScreen(),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (session.reminderEnabled)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6.0),
+                              child: ExcludeSemantics(
+                                child: Icon(
+                                  Icons.alarm_on,
+                                  size: 14,
+                                  color: c.amberDark,
+                                ),
                               ),
-                            );
-                          },
-                          child: SizedBox(
-                            width: 46,
-                            height: 46,
-                            child: Image.asset(
-                              AppAssets.owlSitting,
-                              fit: BoxFit.contain,
-                              excludeFromSemantics: true,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  const SizedBox(),
+                            ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: context.surfaceMutedColor,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              session.status,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: context.textOnMutedColor,
+                              ),
                             ),
                           ),
-                        ),
+                          Semantics(
+                            button: true,
+                            label: 'Delete session',
+                            excludeSemantics: true,
+                            child: IconButton(
+                              key: Key('delete_session_${session.id}'),
+                              tooltip: 'Delete session',
+                              icon: Icon(
+                                Icons.delete_outline,
+                                size: 20,
+                                color: context.errorTextColor,
+                              ),
+                              onPressed: () {
+                                HapticFeedback.mediumImpact();
+                                _confirmDeleteSession(session);
+                              },
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
-              ),
-
-              const SizedBox(height: 20),
-
-              // Calendar Days Row
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-                decoration: BoxDecoration(
-                  color: c.surface,
-                  borderRadius: BorderRadius.circular(AppRadii.card),
-                  border: Border.all(color: c.border, width: AppBorders.hairline),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: List.generate(_days.length, (index) {
-                    final isSelected = _selectedDayIndex == index;
-                    final date = _weekDates[index];
-                    final monthName = PlannerScreen.monthNames[date.month - 1];
-                    return Semantics(
-                      button: true,
-                      selected: isSelected,
-                      label: 'Select ${_days[index]}, ${_dates[index]} $monthName',
-                      child: GestureDetector(
-                        onTap: () => _onDaySelected(index),
-                        child: Container(
-                          width: 42,
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            color: isSelected ? AppColors.accent : Colors.transparent,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Column(
-                            children: [
-                              Text(
-                                _days[index],
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: isSelected
-                                      ? AppColors.textDark
-                                      : context.textSecondaryColor,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                _dates[index],
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                  color: isSelected ? AppColors.textDark : context.textColor,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // Target / Goal Progress Card (real minutes studied today vs editable daily goal)
-              InkWell(
-                key: const Key('planner_daily_goal_card'),
-                borderRadius: BorderRadius.circular(AppRadii.card),
-                onTap: _showEditDailyGoalDialog,
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceDark,
-                    borderRadius: BorderRadius.circular(AppRadii.card),
-                    border: Border.all(
-                      color: AppColors.borderDark,
-                      width: AppBorders.hairline,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Daily Goal: $_dailyGoalMinutes min studied',
-                              style: AppTextStyles.tabular(
-                                const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.textLight,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _dailyGoalMinutes - _studiedMinutesToday > 0
-                                  ? '$_studiedMinutesToday min completed today, ${_dailyGoalMinutes - _studiedMinutesToday} min left'
-                                  : '$_studiedMinutesToday min completed today, Goal reached!',
-                              style: AppTextStyles.tabular(
-                                const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textLightMuted,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.alarm_on, color: AppColors.amber, size: 28),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // SM-2 Reviews Due Section
-              if (_dueReviews.isNotEmpty || _dueFlashcards.isNotEmpty) ...[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Reviews due',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: context.textColor,
-                      ),
-                    ),
-                    Text(
-                      '${_dueReviews.length + (_dueFlashcards.isNotEmpty ? 1 : 0)} due',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.accentDark,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (_dueFlashcards.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10.0),
-                    child: Semantics(
-                      button: true,
-                      label: 'Review ${_dueFlashcards.length} due flashcards',
-                      child: InkWell(
-                        key: const Key('due_flashcards_card'),
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: _openDueFlashcardReview,
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: context.cardColor,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: context.borderColor,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Flashcards (${_dueFlashcards.length} due)',
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                        color: context.textColor,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      'SM-2 review ready, tap to practice',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: c.textSecondary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primary,
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: const Text(
-                                  'Review',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ..._dueReviews.map((review) {
-                  final masteryPct = (review.mastery * 100).round();
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10.0),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () => _scheduleDueReview(review),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: context.cardColor,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: AppColors.accent.withOpacity(0.5),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${review.subject} — ${review.topic}',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                      color: context.textColor,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Mastery $masteryPct%, review due (${review.intervalDays}d)',
-                                    style: AppTextStyles.tabular(
-                                      TextStyle(
-                                        fontSize: 12,
-                                        color: c.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.accent,
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: const Text(
-                                '+ Add',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.textDark,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-                const SizedBox(height: 16),
-              ],
-
-              // Sessions list
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
+                  const SizedBox(height: 8),
                   Text(
-                    '${_days[_selectedDayIndex]}\'s Plan',
+                    session.title,
                     style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
                       color: context.textColor,
                     ),
                   ),
+                  const SizedBox(height: 4),
                   Text(
-                    '${_sessions.length} ${_sessions.length == 1 ? "session" : "sessions"}',
+                    session.title.contains(session.subject)
+                        ? '${session.type}, ${session.duration}'
+                        : '${session.subject}, ${session.type}, ${session.duration}',
                     style: TextStyle(
                       fontSize: 13,
-                      color: context.textSecondaryColor,
+                      color: c.textSecondary,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+            ),
+          ),
+        ),
+      );
+    }
 
-              if (_isLoading)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 30),
-                    child: CircularProgressIndicator(color: AppColors.primary),
-                  ),
-                )
-              else if (_sessions.isEmpty)
-                EmptyStateView(
-                  icon: Icons.event_busy_rounded,
-                  title: 'No sessions for ${_days[_selectedDayIndex]}',
-                  message:
-                      'Plan your day by adding study sessions and setting reminders.',
-                  actionLabel: 'Add Study Session',
-                  onAction: _openAddSessionScreen,
-                )
-              else
-                ..._sessions.map((session) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 12.0),
-                    child: Material(
-                      color: context.cardColor,
-                      borderRadius: BorderRadius.circular(16),
-                      child: InkWell(
-                        key: Key('session_card_${session.id}'),
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: () => _openEditSessionScreen(session),
-                        onLongPress: () => _confirmDeleteSession(session),
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: context.borderColor),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    session.time,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppColors.accentDark,
-                                    ),
-                                  ),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (session.reminderEnabled)
-                                        const Padding(
-                                          padding: EdgeInsets.only(right: 6.0),
-                                          child: Icon(
-                                            Icons.alarm_on,
-                                            size: 14,
-                                            color: AppColors.accent,
-                                          ),
-                                        ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: context.surfaceMutedColor,
-                                          borderRadius: BorderRadius.circular(8),
-                                        ),
-                                        child: Text(
-                                          session.status,
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            color: context.textSecondaryColor,
-                                          ),
-                                        ),
-                                      ),
-                                      IconButton(
-                                        key: Key('delete_session_${session.id}'),
-                                        tooltip: 'Delete session',
-                                        constraints: const BoxConstraints(),
-                                        padding: const EdgeInsets.only(left: 8),
-                                        icon: const Icon(
-                                          Icons.delete_outline,
-                                          size: 18,
-                                          color: AppColors.error,
-                                        ),
-                                        onPressed: () =>
-                                            _confirmDeleteSession(session),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                session.title,
+    final headerSection = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+                        // Header with Title, Notifications Bell Icon, and Owl Mascot
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Study Schedule',
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
                                   color: context.textColor,
                                 ),
                               ),
-                              const SizedBox(height: 4),
+                            ),
+                            Row(
+                              children: [
+                                Semantics(
+                                  button: true,
+                                  label: 'View scheduled reminders',
+                                  excludeSemantics: true,
+                                  child: IconButton(
+                                    tooltip: 'View scheduled reminders',
+                                    icon: Icon(
+                                      Icons.notifications_outlined,
+                                      color: context.textColor,
+                                      size: 24,
+                                    ),
+                                    onPressed: () {
+                                      HapticFeedback.selectionClick();
+                                      _openNotificationsList();
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Semantics(
+                                  button: true,
+                                  label: 'Chat with Owl AI',
+                                  excludeSemantics: true,
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    shape: const CircleBorder(),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: InkWell(
+                                      onTap: () {
+                                        HapticFeedback.lightImpact();
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) =>
+                                                const OwlChatScreen(),
+                                          ),
+                                        );
+                                      },
+                                      child: SizedBox(
+                                        width: AppSizes.touchTargetAndroid,
+                                        height: AppSizes.touchTargetAndroid,
+                                        child: Image.asset(
+                                          AppAssets.owlSitting,
+                                          fit: BoxFit.contain,
+                                          excludeFromSemantics: true,
+                                          errorBuilder:
+                                              (context, error, stackTrace) =>
+                                                  const SizedBox(),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 20),
+
+                        // Calendar Days Row (>=44pt tap width/height per day)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 10,
+                            horizontal: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.surface,
+                            borderRadius: BorderRadius.circular(AppRadii.card),
+                            border: Border.all(
+                              color: c.border,
+                              width: AppBorders.hairline,
+                            ),
+                          ),
+                          child: Row(
+                            children: List.generate(_days.length, (index) {
+                              final isSelected = _selectedDayIndex == index;
+                              final date = _weekDates[index];
+                              final monthName =
+                                  PlannerScreen.monthNames[date.month - 1];
+                              return Expanded(
+                                child: Semantics(
+                                  button: true,
+                                  selected: isSelected,
+                                  label:
+                                      'Select ${_days[index]}, ${_dates[index]} $monthName',
+                                  excludeSemantics: true,
+                                  child: Material(
+                                    color: isSelected
+                                        ? AppColors.accent
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(14),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(14),
+                                      onTap: () {
+                                        HapticFeedback.selectionClick();
+                                        _onDaySelected(index);
+                                      },
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          minWidth: AppSizes.touchTargetIos,
+                                          minHeight: AppSizes.touchTargetAndroid,
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 8,
+                                          ),
+                                          child: Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Text(
+                                                _days[index],
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: isSelected
+                                                      ? AppColors.textDark
+                                                      : context
+                                                          .textSecondaryColor,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                _dates[index],
+                                                style: TextStyle(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: isSelected
+                                                      ? AppColors.textDark
+                                                      : context.textColor,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+                        ),
+
+                        const SizedBox(height: 24),
+
+                        // Target / Goal Progress Card
+                        InkWell(
+                          key: const Key('planner_daily_goal_card'),
+                          borderRadius: BorderRadius.circular(AppRadii.card),
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            _showEditDailyGoalDialog();
+                          },
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(18),
+                            decoration: BoxDecoration(
+                              color: AppColors.surfaceDark,
+                              borderRadius: BorderRadius.circular(AppRadii.card),
+                              border: Border.all(
+                                color: AppColors.borderDark,
+                                width: AppBorders.hairline,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Daily Goal: $_dailyGoalMinutes min studied',
+                                        style: AppTextStyles.tabular(
+                                          const TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.bold,
+                                            color: AppColors.textLight,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        _dailyGoalMinutes -
+                                                    _studiedMinutesToday >
+                                                0
+                                            ? '$_studiedMinutesToday min completed today, ${_dailyGoalMinutes - _studiedMinutesToday} min left'
+                                            : '$_studiedMinutesToday min completed today, Goal reached!',
+                                        style: AppTextStyles.tabular(
+                                          const TextStyle(
+                                            fontSize: 12,
+                                            color: AppColors.textLightMuted,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const ExcludeSemantics(
+                                  child: Icon(
+                                    Icons.alarm_on,
+                                    color: AppColors.amber,
+                                    size: 28,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(height: 24),
+
+                        // SM-2 Reviews Due Section
+                        if (_dueReviews.isNotEmpty ||
+                            _dueFlashcards.isNotEmpty) ...[
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
                               Text(
-                                session.title.contains(session.subject)
-                                    ? '${session.type}, ${session.duration}'
-                                    : '${session.subject}, ${session.type}, ${session.duration}',
+                                'Reviews due',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: context.textColor,
+                                ),
+                              ),
+                              Text(
+                                '${_dueReviews.length + (_dueFlashcards.isNotEmpty ? 1 : 0)} due',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: c.textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.amberDark,
                                 ),
                               ),
                             ],
                           ),
+                          const SizedBox(height: 10),
+                          if (_dueFlashcards.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10.0),
+                              child: Semantics(
+                                button: true,
+                                label:
+                                    'Review ${_dueFlashcards.length} due flashcards',
+                                child: InkWell(
+                                  key: const Key('due_flashcards_card'),
+                                  borderRadius: BorderRadius.circular(16),
+                                  onTap: _openDueFlashcardReview,
+                                  child: Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 12,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: context.cardColor,
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                        color: context.borderColor,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Flashcards (${_dueFlashcards.length} due)',
+                                                style: TextStyle(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: context.textColor,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                'SM-2 review ready, tap to practice',
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: c.textSecondary,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.primary,
+                                            borderRadius:
+                                                BorderRadius.circular(14),
+                                          ),
+                                          child: const Text(
+                                            'Review',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.bold,
+                                              color: AppColors.textLight,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ..._dueReviews.map((review) {
+                            final masteryPct = (review.mastery * 100).round();
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10.0),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(16),
+                                onTap: () {
+                                  HapticFeedback.lightImpact();
+                                  _scheduleDueReview(review);
+                                },
+                                child: Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: context.cardColor,
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: AppColors.accent.withOpacity(0.5),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              '${review.subject} — ${review.topic}',
+                                              style: TextStyle(
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w600,
+                                                color: context.textColor,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Text(
+                                              'Mastery $masteryPct%, review due (${review.intervalDays}d)',
+                                              style: AppTextStyles.tabular(
+                                                TextStyle(
+                                                  fontSize: 12,
+                                                  color: c.textSecondary,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.accent,
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                        ),
+                                        child: const Text(
+                                          '+ Add',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                            color: AppColors.textDark,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+                          const SizedBox(height: 16),
+                        ],
+
+                        // Sessions header
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '${_days[_selectedDayIndex]}\'s Plan',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: context.textColor,
+                              ),
+                            ),
+                            Text(
+                              '${_sessions.length} ${_sessions.length == 1 ? "session" : "sessions"}',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: context.textSecondaryColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                    );
+
+    final footerAction = StudyPrimaryButton(
+      label: '+ Add Study Session',
+      semanticLabel: 'Add study session',
+      onPressed: _openAddSessionScreen,
+    );
+
+    final emptySection = EmptyStateView(
+      icon: Icons.event_busy_rounded,
+      title: 'No sessions for ${_days[_selectedDayIndex]}',
+      message: 'Plan your day by adding study sessions and setting reminders.',
+      actionLabel: 'Add Study Session',
+      onAction: _openAddSessionScreen,
+    );
+
+    final useSliverList = !_isLoading && _sessions.length > 15;
+
+    return Scaffold(
+      backgroundColor: c.scaffoldBackground,
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
+            child: useSliverList
+                ? CustomScrollView(
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.pageGutter,
+                          AppSpacing.md,
+                          AppSpacing.pageGutter,
+                          0,
+                        ),
+                        sliver: SliverToBoxAdapter(child: headerSection),
+                      ),
+                      SliverPadding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.pageGutter,
+                        ),
+                        sliver: SliverList(
+                          delegate: SliverChildBuilderDelegate(
+                            (context, index) =>
+                                buildSessionCard(_sessions[index]),
+                            childCount: _sessions.length,
+                          ),
                         ),
                       ),
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.pageGutter,
+                          16,
+                          AppSpacing.pageGutter,
+                          24,
+                        ),
+                        sliver: SliverToBoxAdapter(child: footerAction),
+                      ),
+                    ],
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.pageGutter,
+                      vertical: AppSpacing.md,
                     ),
-                  );
-                }),
-
-              const SizedBox(height: 16),
-
-              // + Add Study Session Button (opens full screen)
-              StudyPrimaryButton(
-                label: '+ Add Study Session',
-                semanticLabel: 'Add study session',
-                onPressed: _openAddSessionScreen,
-              ),
-
-              const SizedBox(height: 24),
-            ],
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        headerSection,
+                        if (_isLoading)
+                          const Center(
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(vertical: 30),
+                              child: CircularProgressIndicator(
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          )
+                        else if (_sessions.isEmpty)
+                          emptySection
+                        else
+                          ..._sessions.map(buildSessionCard),
+                        const SizedBox(height: 16),
+                        footerAction,
+                        const SizedBox(height: 8),
+                      ],
+                    ),
+                  ),
           ),
         ),
       ),

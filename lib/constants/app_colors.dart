@@ -64,7 +64,9 @@ class AppColors {
   static const Color primary = navy;
   static const Color primaryDark = midnight;
   static const Color accent = amber;
-  static const Color accentDark = Color(0xFFD97706);
+  // WCAG AA compliant dark-amber ink on light surfaces (5.02:1 on white, 4.84:1 on accentLight).
+  static const Color accentDark = Color(0xFFB45309);
+  static const Color amberInkLight = Color(0xFFB45309);
   static const Color accentLight = Color(0xFFFFFBEB);
   static const Color accentTintDark = Color(0xFF33291A);
   static const Color onAmber = navy;
@@ -100,14 +102,21 @@ class AppColors {
   static const Color successLight = Color(0xFFECFDF5);
   static const Color successTintDark = Color(0xFF0F2E26);
   static const Color emeraldInkLight = Color(0xFF065F46);
+  // WCAG 1.4.11 & 1.4.3 compliant emerald UI/text tokens across light & dark themes.
+  static const Color emeraldUiLight = Color(0xFF047857);
+  static const Color emeraldInkDark = Color(0xFF34D399);
   static const Color warning = amber;
   static const Color error = Color(0xFFEF4444);
+  static const Color errorInkLight = Color(0xFFB91C1C);
+  static const Color errorInkDark = Color(0xFFFCA5A5);
   static const Color errorLight = Color(0xFFFEF2F2);
   static const Color errorTintDark = Color(0xFF3B1A1F);
 
   // Border & Dividers
   static const Color border = Color(0xFFE2E8F0);
   static const Color borderDark = Color(0xFF334155);
+  static const Color inputBorderLight = steel;
+  static const Color inputBorderDark = textMuted;
 }
 
 /// ThemeExtension exposing all StudyNest semantic tokens via Theme.of(context).
@@ -121,15 +130,19 @@ class StudyNestColors extends ThemeExtension<StudyNestColors> {
   final Color textPrimary;
   final Color textSecondary;
   final Color textMuted;
+  final Color textOnMuted;
   final Color border;
+  final Color inputBorder;
   final Color amber;
   final Color amberDark;
   final Color onAmber;
   final Color amberTint;
   final Color emerald;
+  final Color emeraldUi;
   final Color emeraldTint;
   final Color emeraldText;
   final Color error;
+  final Color errorText;
   final Color errorTint;
 
   const StudyNestColors({
@@ -141,15 +154,19 @@ class StudyNestColors extends ThemeExtension<StudyNestColors> {
     required this.textPrimary,
     required this.textSecondary,
     required this.textMuted,
+    required this.textOnMuted,
     required this.border,
+    required this.inputBorder,
     required this.amber,
     required this.amberDark,
     required this.onAmber,
     required this.amberTint,
     required this.emerald,
+    required this.emeraldUi,
     required this.emeraldTint,
     required this.emeraldText,
     required this.error,
+    required this.errorText,
     required this.errorTint,
   });
 
@@ -161,16 +178,20 @@ class StudyNestColors extends ThemeExtension<StudyNestColors> {
     bannerBorder: AppColors.bannerBorder,
     textPrimary: AppColors.textDark,
     textSecondary: AppColors.textSecondary,
-    textMuted: AppColors.textMuted,
+    textMuted: AppColors.textSecondary,
+    textOnMuted: AppColors.owlBubbleSubtitle,
     border: AppColors.border,
+    inputBorder: AppColors.inputBorderLight,
     amber: AppColors.amber,
-    amberDark: AppColors.accentDark,
+    amberDark: AppColors.amberInkLight,
     onAmber: AppColors.onAmber,
     amberTint: AppColors.accentLight,
     emerald: AppColors.emerald,
+    emeraldUi: AppColors.emeraldUiLight,
     emeraldTint: AppColors.successLight,
     emeraldText: AppColors.emeraldInkLight,
     error: AppColors.error,
+    errorText: AppColors.errorInkLight,
     errorTint: AppColors.errorLight,
   );
 
@@ -183,15 +204,19 @@ class StudyNestColors extends ThemeExtension<StudyNestColors> {
     textPrimary: AppColors.textLight,
     textSecondary: AppColors.textLightMuted,
     textMuted: AppColors.textLightMuted,
+    textOnMuted: AppColors.textLightMuted,
     border: AppColors.borderDark,
+    inputBorder: AppColors.inputBorderDark,
     amber: AppColors.amber,
     amberDark: AppColors.amber,
     onAmber: AppColors.onAmber,
     amberTint: AppColors.accentTintDark,
     emerald: AppColors.emerald,
+    emeraldUi: AppColors.emerald,
     emeraldTint: AppColors.successTintDark,
-    emeraldText: AppColors.emerald,
-    error: AppColors.error,
+    emeraldText: AppColors.emeraldInkDark,
+    error: AppColors.errorInkDark,
+    errorText: AppColors.errorInkDark,
     errorTint: AppColors.errorTintDark,
   );
 
@@ -205,15 +230,19 @@ class StudyNestColors extends ThemeExtension<StudyNestColors> {
     Color? textPrimary,
     Color? textSecondary,
     Color? textMuted,
+    Color? textOnMuted,
     Color? border,
+    Color? inputBorder,
     Color? amber,
     Color? amberDark,
     Color? onAmber,
     Color? amberTint,
     Color? emerald,
+    Color? emeraldUi,
     Color? emeraldTint,
     Color? emeraldText,
     Color? error,
+    Color? errorText,
     Color? errorTint,
   }) {
     return StudyNestColors(
@@ -225,15 +254,19 @@ class StudyNestColors extends ThemeExtension<StudyNestColors> {
       textPrimary: textPrimary ?? this.textPrimary,
       textSecondary: textSecondary ?? this.textSecondary,
       textMuted: textMuted ?? this.textMuted,
+      textOnMuted: textOnMuted ?? this.textOnMuted,
       border: border ?? this.border,
+      inputBorder: inputBorder ?? this.inputBorder,
       amber: amber ?? this.amber,
       amberDark: amberDark ?? this.amberDark,
       onAmber: onAmber ?? this.onAmber,
       amberTint: amberTint ?? this.amberTint,
       emerald: emerald ?? this.emerald,
+      emeraldUi: emeraldUi ?? this.emeraldUi,
       emeraldTint: emeraldTint ?? this.emeraldTint,
       emeraldText: emeraldText ?? this.emeraldText,
       error: error ?? this.error,
+      errorText: errorText ?? this.errorText,
       errorTint: errorTint ?? this.errorTint,
     );
   }
@@ -250,15 +283,19 @@ class StudyNestColors extends ThemeExtension<StudyNestColors> {
       textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
       textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
       textMuted: Color.lerp(textMuted, other.textMuted, t)!,
+      textOnMuted: Color.lerp(textOnMuted, other.textOnMuted, t)!,
       border: Color.lerp(border, other.border, t)!,
+      inputBorder: Color.lerp(inputBorder, other.inputBorder, t)!,
       amber: Color.lerp(amber, other.amber, t)!,
       amberDark: Color.lerp(amberDark, other.amberDark, t)!,
       onAmber: Color.lerp(onAmber, other.onAmber, t)!,
       amberTint: Color.lerp(amberTint, other.amberTint, t)!,
       emerald: Color.lerp(emerald, other.emerald, t)!,
+      emeraldUi: Color.lerp(emeraldUi, other.emeraldUi, t)!,
       emeraldTint: Color.lerp(emeraldTint, other.emeraldTint, t)!,
       emeraldText: Color.lerp(emeraldText, other.emeraldText, t)!,
       error: Color.lerp(error, other.error, t)!,
+      errorText: Color.lerp(errorText, other.errorText, t)!,
       errorTint: Color.lerp(errorTint, other.errorTint, t)!,
     );
   }
@@ -277,13 +314,17 @@ extension ThemeContext on BuildContext {
   Color get textColor => colors.textPrimary;
   Color get textSecondaryColor => colors.textSecondary;
   Color get textMutedColor => colors.textMuted;
+  Color get textOnMutedColor => colors.textOnMuted;
   Color get borderColor => colors.border;
+  Color get inputBorderColor => colors.inputBorder;
   Color get surfaceMutedColor => colors.surfaceMuted;
   Color get bannerColor => colors.bannerSurface;
   Color get bannerBorderColor => colors.bannerBorder;
   Color get amberTintColor => colors.amberTint;
   Color get emeraldTintColor => colors.emeraldTint;
+  Color get emeraldUiColor => colors.emeraldUi;
   Color get emeraldTextColor => colors.emeraldText;
+  Color get errorTextColor => colors.errorText;
   Color get errorTintColor => colors.errorTint;
   Color get amberAccentTextColor => colors.amberDark;
 

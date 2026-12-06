@@ -347,7 +347,10 @@ class _AddStudySessionScreenState extends State<AddStudySessionScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.accent,
                 foregroundColor: AppColors.textDark,
-                minimumSize: Size.zero,
+                minimumSize: const Size(
+                  AppSizes.touchTargetAndroid,
+                  AppSizes.touchTargetIos,
+                ),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               ),
               onPressed: () => Navigator.pop(dialogContext, true),
@@ -527,33 +530,39 @@ class _AddStudySessionScreenState extends State<AddStudySessionScreen> {
               Semantics(
                 button: true,
                 label: 'Pick date',
-                child: GestureDetector(
-                  onTap: _pickDate,
-                  child: Container(
-                    height: 52,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: context.cardColor,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: context.borderColor),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          _formatDisplayDate(_selectedDate),
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w500,
-                            color: context.textColor,
+                excludeSemantics: true,
+                child: Material(
+                  color: context.cardColor,
+                  borderRadius: BorderRadius.circular(16),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: _pickDate,
+                    child: Container(
+                      height: 52,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: context.borderColor),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            _formatDisplayDate(_selectedDate),
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                              color: context.textColor,
+                            ),
                           ),
-                        ),
-                        const Icon(
-                          Icons.calendar_today_rounded,
-                          size: 20,
-                          color: AppColors.textSecondary,
-                        ),
-                      ],
+                          Icon(
+                            Icons.calendar_today_rounded,
+                            size: 20,
+                            color: context.textSecondaryColor,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -574,16 +583,21 @@ class _AddStudySessionScreenState extends State<AddStudySessionScreen> {
               Semantics(
                 button: true,
                 label: 'Pick time',
-                child: GestureDetector(
-                  onTap: _pickTime,
-                  child: Container(
-                    height: 52,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: context.cardColor,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: context.borderColor),
-                    ),
+                excludeSemantics: true,
+                child: Material(
+                  color: context.cardColor,
+                  borderRadius: BorderRadius.circular(16),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: _pickTime,
+                    child: Container(
+                      height: 52,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: context.borderColor),
+                      ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -603,6 +617,7 @@ class _AddStudySessionScreenState extends State<AddStudySessionScreen> {
                       ],
                     ),
                   ),
+                ),
                 ),
               ),
 

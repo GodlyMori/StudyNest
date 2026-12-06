@@ -185,8 +185,10 @@ class _CustomQuizScreenState extends State<CustomQuizScreen> {
                   Semantics(
                     button: true,
                     label: _isAllTopicsSelected ? 'Deselect all topics' : 'Select all topics',
-                    child: GestureDetector(
+                    excludeSemantics: true,
+                    child: InkWell(
                       key: const Key('custom_quiz_toggle_all_topics'),
+                      borderRadius: BorderRadius.circular(AppRadii.chip),
                       onTap: () {
                         setState(() {
                           if (_isAllTopicsSelected) {
@@ -198,12 +200,22 @@ class _CustomQuizScreenState extends State<CustomQuizScreen> {
                           }
                         });
                       },
-                      child: Text(
-                        _isAllTopicsSelected ? 'Deselect All' : 'Select All',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.accent,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: AppSizes.touchTargetAndroid,
+                          minHeight: AppSizes.touchTargetIos,
+                        ),
+                        child: Container(
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                          child: Text(
+                            _isAllTopicsSelected ? 'Deselect All' : 'Select All',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: context.amberAccentTextColor,
+                            ),
+                          ),
                         ),
                       ),
                     ),

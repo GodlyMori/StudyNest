@@ -192,11 +192,11 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                 color: context.textColor,
               ),
             ),
-            const Text(
+            Text(
               'Live Chat • Supabase Realtime',
               style: TextStyle(
-                fontSize: 11,
-                color: AppColors.success,
+                fontSize: 12,
+                color: context.emeraldTextColor,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -312,10 +312,10 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                               Text(
                                 _formatTime(msg.createdAt),
                                 style: TextStyle(
-                                  fontSize: 10,
+                                  fontSize: 12,
                                   color: isMe
-                                      ? AppColors.textDark.withOpacity(0.65)
-                                      : AppColors.textSecondary,
+                                      ? context.colors.onAmber
+                                      : context.textSecondaryColor,
                                 ),
                               ),
                             ],

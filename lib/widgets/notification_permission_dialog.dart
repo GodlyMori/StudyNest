@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../constants/app_colors.dart';
 import '../services/notification_service.dart';
 
@@ -52,10 +53,12 @@ class NotificationPermissionDialog extends StatelessWidget {
               color: c.amberTint,
               borderRadius: BorderRadius.circular(AppRadii.chip),
             ),
-            child: Icon(
-              Icons.notifications_active_rounded,
-              color: c.amber,
-              size: 24,
+            child: ExcludeSemantics(
+              child: Icon(
+                Icons.notifications_active_rounded,
+                color: c.amberDark,
+                size: 24,
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -105,7 +108,10 @@ class NotificationPermissionDialog extends StatelessWidget {
               vertical: AppSpacing.sm + 2,
             ),
           ),
-          onPressed: () => Navigator.pop(context, true),
+          onPressed: () {
+            HapticFeedback.lightImpact();
+            Navigator.pop(context, true);
+          },
           child: const Text('Allow'),
         ),
       ],

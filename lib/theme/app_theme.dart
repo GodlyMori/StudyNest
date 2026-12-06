@@ -93,9 +93,9 @@ class AppTheme {
           onSecondary: AppColors.onAmber,
           surface: AppColors.surfaceLight,
           onSurface: AppColors.navy,
-          error: AppColors.error,
+          error: AppColors.errorInkLight,
           onError: AppColors.textLight,
-          outline: AppColors.border,
+          outline: AppColors.inputBorderLight,
         ),
       );
 
@@ -109,9 +109,9 @@ class AppTheme {
           onSecondary: AppColors.onAmber,
           surface: AppColors.surfaceDark,
           onSurface: AppColors.textLight,
-          error: AppColors.error,
-          onError: AppColors.textLight,
-          outline: AppColors.borderDark,
+          error: AppColors.errorInkDark,
+          onError: AppColors.navy,
+          outline: AppColors.inputBorderDark,
         ),
       );
 
@@ -194,25 +194,26 @@ class AppTheme {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.card),
-          borderSide: BorderSide(color: palette.border, width: AppBorders.hairline),
+          borderSide: BorderSide(color: palette.inputBorder, width: AppBorders.hairline),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.card),
-          borderSide: BorderSide(color: palette.border, width: AppBorders.hairline),
+          borderSide: BorderSide(color: palette.inputBorder, width: AppBorders.hairline),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.card),
-          borderSide: BorderSide(color: palette.amber, width: AppBorders.focus),
+          borderSide: BorderSide(color: palette.amberDark, width: AppBorders.focus),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.card),
-          borderSide: BorderSide(color: palette.error, width: AppBorders.hairline),
+          borderSide: BorderSide(color: palette.errorText, width: AppBorders.hairline),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.card),
-          borderSide: BorderSide(color: palette.error, width: AppBorders.focus),
+          borderSide: BorderSide(color: palette.errorText, width: AppBorders.focus),
         ),
         hintStyle: AppTextStyles.body(palette.textSecondary).copyWith(fontSize: 14),
+        errorStyle: AppTextStyles.caption(palette.errorText),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: palette.surface,
@@ -233,7 +234,7 @@ class AppTheme {
         labelStyle: AppTextStyles.caption(palette.textPrimary),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
-        color: palette.emerald,
+        color: palette.emeraldUi,
         linearTrackColor: palette.surfaceMuted,
       ),
       dividerTheme: DividerThemeData(

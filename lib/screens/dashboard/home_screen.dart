@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_assets.dart';
@@ -431,31 +432,34 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         Semantics(
                           button: true,
                           label: 'Open profile',
-                          child: GestureDetector(
-                            onTap: () {
-                              if (widget.onNavigateTab != null) {
-                                widget.onNavigateTab!(3); // Profile tab
-                              } else {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (context) => const ProfileScreen()),
-                                ).then((_) => _loadHomeData());
-                              }
-                            },
-                            child: Container(
-                              width: AppSizes.touchTargetIos,
-                              height: AppSizes.touchTargetIos,
-                              decoration: const BoxDecoration(
-                                color: AppColors.navy,
-                                shape: BoxShape.circle,
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                _avatarInitials,
-                                style: textStyles.titleMedium?.copyWith(
-                                  color: AppColors.textLight,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
+                          excludeSemantics: true,
+                          child: Material(
+                            color: AppColors.navy,
+                            shape: const CircleBorder(),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                if (widget.onNavigateTab != null) {
+                                  widget.onNavigateTab!(3); // Profile tab
+                                } else {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (context) => const ProfileScreen()),
+                                  ).then((_) => _loadHomeData());
+                                }
+                              },
+                              child: Container(
+                                width: AppSizes.touchTargetIos,
+                                height: AppSizes.touchTargetIos,
+                                alignment: Alignment.center,
+                                child: Text(
+                                  _avatarInitials,
+                                  style: textStyles.titleMedium?.copyWith(
+                                    color: AppColors.textLight,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
                             ),
@@ -528,7 +532,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(Icons.bolt, size: 18, color: c.amber),
+                                  Icon(Icons.bolt, size: 18, color: c.amberDark),
                                   const SizedBox(width: 6),
                                   Flexible(
                                     child: Text(
@@ -562,29 +566,31 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 button: true,
                 label: 'Open Owl Chat',
                 excludeSemantics: true,
-                child: GestureDetector(
-                  onTap: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => const OwlChatScreen()),
-                    );
-                    if (mounted) {
-                      setState(() {
-                        _hasNotificationDot = _dueTopics.isNotEmpty;
-                      });
-                    }
-                  },
-                  child: Container(
-                    key: const Key('home_owl_banner_band'),
-                    width: double.infinity,
-                    height: 92,
-                    decoration: BoxDecoration(
-                      color: c.bannerSurface,
-                      border: Border(
-                        top: BorderSide(color: c.bannerBorder, width: AppBorders.hairline),
-                        bottom: BorderSide(color: c.bannerBorder, width: AppBorders.hairline),
+                child: Material(
+                  color: c.bannerSurface,
+                  child: InkWell(
+                    onTap: () async {
+                      HapticFeedback.lightImpact();
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const OwlChatScreen()),
+                      );
+                      if (mounted) {
+                        setState(() {
+                          _hasNotificationDot = _dueTopics.isNotEmpty;
+                        });
+                      }
+                    },
+                    child: Container(
+                      key: const Key('home_owl_banner_band'),
+                      width: double.infinity,
+                      height: 92,
+                      decoration: BoxDecoration(
+                        border: Border(
+                          top: BorderSide(color: c.bannerBorder, width: AppBorders.hairline),
+                          bottom: BorderSide(color: c.bannerBorder, width: AppBorders.hairline),
+                        ),
                       ),
-                    ),
                     child: Center(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageGutter),
@@ -715,6 +721,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       ),
                     ),
                   ),
+                ),
                 ),
               ),
 
@@ -856,11 +863,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     return Semantics(
       button: true,
       label: semanticLabel ?? title,
+      excludeSemantics: true,
       child: Material(
         color: context.cardColor,
         borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: onTap,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
           borderRadius: BorderRadius.circular(16),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -935,23 +947,29 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     return Semantics(
       button: true,
       label: label,
-      child: GestureDetector(
-        onTap: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const PlannerScreen()),
-          );
-          _loadHomeData();
-        },
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 72),
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            color: context.cardColor,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: context.borderColor),
-          ),
+      excludeSemantics: true,
+      child: Material(
+        color: context.cardColor,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () async {
+            HapticFeedback.selectionClick();
+            await Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const PlannerScreen()),
+            );
+            _loadHomeData();
+          },
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 72),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: context.borderColor),
+            ),
           child: Row(
             children: [
               Container(
@@ -995,6 +1013,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -1125,6 +1144,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       HomeScreen.isQuizRecommendation(rec);
 
   void _handleRecommendationTap(BuildContext context, RecommendationItem rec) async {
+    HapticFeedback.lightImpact();
     if (_isQuizAction(rec)) {
       await Navigator.push(
         context,
@@ -1148,10 +1168,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _loadHomeData();
   }
 
-  Color _priorityColor(String priority) {
-    if (priority == 'High priority') return AppColors.error;
-    if (priority == 'Medium') return AppColors.warning;
-    return AppColors.success;
+  Color _priorityColor(BuildContext context, String priority) {
+    if (priority == 'High priority') return context.errorTextColor;
+    if (priority == 'Medium') return context.amberAccentTextColor;
+    return context.emeraldTextColor;
   }
 
   Widget _buildTopRecommendationCard(BuildContext context, RecommendationItem rec) {
@@ -1164,73 +1184,78 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     return Semantics(
       button: true,
       label: semanticLabel,
-      child: GestureDetector(
-        onTap: () => _handleRecommendationTap(context, rec),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 92),
-          decoration: BoxDecoration(
-            color: context.cardColor,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: context.borderColor),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Stack(
-            children: [
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: 6,
-                child: Container(
-                  color: _priorityColor(rec.priority),
+      excludeSemantics: true,
+      child: Material(
+        color: context.cardColor,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _handleRecommendationTap(context, rec),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 92),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: context.borderColor),
+            ),
+            child: Stack(
+              children: [
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: 6,
+                  child: Container(
+                    color: _priorityColor(context, rec.priority),
+                  ),
                 ),
-              ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${rec.subject} — ${rec.topic}',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: context.textColor,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${rec.subject} — ${rec.topic}',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: context.textColor,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            subtitle,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: context.textSecondaryColor,
+                            const SizedBox(height: 4),
+                            Text(
+                              subtitle,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: context.textSecondaryColor,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Priority: ${rec.priority.replaceAll(' priority', '')}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: _priorityColor(rec.priority),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Priority: ${rec.priority.replaceAll(' priority', '')}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: _priorityColor(context, rec.priority),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 14.0),
-                    child: Icon(Icons.chevron_right, color: context.textSecondaryColor),
-                  ),
-                ],
-              ),
-            ],
+                    Padding(
+                      padding: const EdgeInsets.only(right: 14.0),
+                      child: Icon(Icons.chevron_right, color: context.textSecondaryColor),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1247,45 +1272,51 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     return Semantics(
       button: true,
       label: semanticLabel,
-      child: GestureDetector(
-        onTap: () => _handleRecommendationTap(context, rec),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 72),
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            color: context.cardColor,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: context.borderColor),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${rec.subject} — ${rec.topic}',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: context.textColor,
+      excludeSemantics: true,
+      child: Material(
+        color: context.cardColor,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _handleRecommendationTap(context, rec),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 72),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: context.borderColor),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${rec.subject} — ${rec.topic}',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: context.textColor,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: context.textSecondaryColor,
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: context.textSecondaryColor,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              Icon(Icons.chevron_right, color: context.textSecondaryColor),
-            ],
+                Icon(Icons.chevron_right, color: context.textSecondaryColor),
+              ],
+            ),
           ),
         ),
       ),

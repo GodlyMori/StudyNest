@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../constants/app_colors.dart';
 import '../../ml/sm2_scheduler.dart';
 import '../../models/flashcard.dart';
@@ -132,15 +133,20 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
   Widget build(BuildContext context) {
     if (_deck.isEmpty) {
       return Scaffold(
-        backgroundColor: AppColors.backgroundLight,
+        backgroundColor: context.scaffoldBackgroundColor,
         appBar: AppBar(
           title: Text(widget.title),
-          backgroundColor: Colors.white,
-          foregroundColor: AppColors.textDark,
+          backgroundColor: context.cardColor,
+          foregroundColor: context.textColor,
           elevation: 0,
         ),
-        body: const Center(
-          child: Text('No flashcards to review right now!'),
+        body: SafeArea(
+          child: Center(
+            child: Text(
+              'No flashcards to review right now!',
+              style: TextStyle(color: context.textColor),
+            ),
+          ),
         ),
       );
     }
@@ -188,7 +194,7 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
               LinearProgressIndicator(
                 value: (_currentIndex + 1) / _deck.length,
                 backgroundColor: context.borderColor,
-                valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                valueColor: AlwaysStoppedAnimation<Color>(context.emeraldUiColor),
                 minHeight: 6,
                 borderRadius: BorderRadius.circular(3),
               ),
@@ -199,10 +205,18 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
                 child: Semantics(
                   button: true,
                   label: 'Flip flashcard',
-                  child: GestureDetector(
-                    key: const Key('flashcard_flip_target'),
-                    onTap: _flip,
-                    child: AnimatedContainer(
+                  child: Material(
+                    color: context.cardColor,
+                    borderRadius: BorderRadius.circular(AppRadii.card),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: const Key('flashcard_flip_target'),
+                      borderRadius: BorderRadius.circular(AppRadii.card),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        _flip();
+                      },
+                      child: AnimatedContainer(
                       duration: MediaQuery.disableAnimationsOf(context)
                           ? Duration.zero
                           : AppDurations.stateTransition,
@@ -285,6 +299,7 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
                   ),
                 ),
               ),
+              ),
             ),
 
               const SizedBox(height: 16),
@@ -325,21 +340,21 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
                           label: 'Blackout',
                           sub: _intervalSubLabel(card, 0),
                           quality: 0,
-                          color: AppColors.error,
+                          color: context.errorTextColor,
                         ),
                         const SizedBox(width: 8),
                         _buildGradeButton(
                           label: 'Again',
                           sub: _intervalSubLabel(card, 1),
                           quality: 1,
-                          color: AppColors.error,
+                          color: context.errorTextColor,
                         ),
                         const SizedBox(width: 8),
                         _buildGradeButton(
                           label: 'Almost',
                           sub: _intervalSubLabel(card, 2),
                           quality: 2,
-                          color: AppColors.warning,
+                          color: context.amberAccentTextColor,
                         ),
                       ],
                     ),
@@ -350,21 +365,21 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
                           label: 'Hard',
                           sub: _intervalSubLabel(card, 3),
                           quality: 3,
-                          color: AppColors.warning,
+                          color: context.amberAccentTextColor,
                         ),
                         const SizedBox(width: 8),
                         _buildGradeButton(
                           label: 'Good',
                           sub: _intervalSubLabel(card, 4),
                           quality: 4,
-                          color: AppColors.accent,
+                          color: context.amberAccentTextColor,
                         ),
                         const SizedBox(width: 8),
                         _buildGradeButton(
                           label: 'Easy',
                           sub: _intervalSubLabel(card, 5),
                           quality: 5,
-                          color: AppColors.success,
+                          color: context.emeraldTextColor,
                         ),
                       ],
                     ),
@@ -395,10 +410,17 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
                           label: 'Show Answer',
                           excludeSemantics: true,
                           child: ElevatedButton(
-                            onPressed: _flip,
+                            onPressed: () {
+                              HapticFeedback.lightImpact();
+                              _flip();
+                            },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              foregroundColor: Colors.white,
+                              backgroundColor: context.colors.amber,
+                              foregroundColor: context.colors.onAmber,
+                              minimumSize: const Size(
+                                AppSizes.touchTargetAndroid,
+                                AppSizes.touchTargetAndroid,
+                              ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
@@ -434,36 +456,50 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
       child: Semantics(
         button: true,
         label: 'Rate $label',
-        child: InkWell(
-          key: Key('grade_button_$quality'),
-          onTap: () => _score(quality),
+        excludeSemantics: true,
+        child: Material(
+          color: color.withOpacity(0.1),
           borderRadius: BorderRadius.circular(12),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: color.withOpacity(0.4)),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: color,
-                  ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: Key('grade_button_$quality'),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              _score(quality);
+            },
+            borderRadius: BorderRadius.circular(12),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: AppSizes.touchTargetAndroid,
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: color.withOpacity(0.4)),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  sub,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: color.withOpacity(0.8),
-                  ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: color,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      sub,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: color,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

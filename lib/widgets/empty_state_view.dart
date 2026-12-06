@@ -49,10 +49,12 @@ class EmptyStateView extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppRadii.chip),
               border: Border.all(color: c.border, width: AppBorders.hairline),
             ),
-            child: Icon(
-              icon,
-              size: 24,
-              color: c.textSecondary,
+            child: ExcludeSemantics(
+              child: Icon(
+                icon,
+                size: 24,
+                color: c.textOnMuted,
+              ),
             ),
           ),
           const SizedBox(height: AppSpacing.md),

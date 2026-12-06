@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../constants/app_colors.dart';
+import '../../widgets/study_components.dart';
 import '../../services/supabase_service.dart';
 import '../../utils/auth_validators.dart';
 
@@ -72,38 +74,54 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     return Scaffold(
       backgroundColor: context.scaffoldBackgroundColor,
       appBar: AppBar(
-        leadingWidth: 100,
+        leadingWidth: 108,
         leading: Semantics(
           button: true,
           label: 'Back',
-          child: GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: const Padding(
-              padding: EdgeInsets.only(left: 20.0),
-              child: Row(
-                children: [
-                  Icon(Icons.arrow_back, size: 18, color: AppColors.textSecondary),
-                  SizedBox(width: 4),
-                  Text(
-                    'Back',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: AppColors.textSecondary,
-                      fontWeight: FontWeight.w500,
+          excludeSemantics: true,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadii.chip),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              Navigator.pop(context);
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: AppSizes.touchTargetAndroid,
+                minHeight: AppSizes.touchTargetAndroid,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 20.0, right: 8.0),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.arrow_back,
+                      size: 18,
+                      color: context.textSecondaryColor,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 4),
+                    Text(
+                      'Back',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: context.textSecondaryColor,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        child: FocusTraversalGroup(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               const SizedBox(height: 12),
               Text(
                 'Reset password',
@@ -114,11 +132,11 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Enter your email and we will send you a reset link.',
                 style: TextStyle(
                   fontSize: 14,
-                  color: AppColors.textSecondary,
+                  color: context.textSecondaryColor,
                 ),
               ),
 
@@ -137,104 +155,84 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 key: const Key('forgot_email_field'),
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Email',
                   hintText: 'you@example.com',
-                  prefixIcon: Icon(Icons.mail_outline, size: 20, color: AppColors.textSecondary),
+                  prefixIcon: ExcludeSemantics(
+                    child: Icon(
+                      Icons.mail_outline,
+                      size: 20,
+                      color: context.textSecondaryColor,
+                    ),
+                  ),
                 ),
               ),
 
               if (_sent) ...[
                 const SizedBox(height: 16),
-                Container(
-                  key: const Key('forgot_success_banner'),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.successLight,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.success.withOpacity(0.3)),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.check_circle, color: AppColors.success, size: 20),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Reset link sent! Please check your inbox.',
-                          style: TextStyle(color: AppColors.success, fontSize: 13),
-                        ),
-                      ),
-                    ],
+                const KeyedSubtree(
+                  key: Key('forgot_success_banner'),
+                  child: StudyAlert(
+                    tone: StudyAlertTone.success,
+                    icon: Icons.check_circle,
+                    message: 'Reset link sent! Please check your inbox.',
                   ),
                 ),
               ],
 
               if (_errorMessage != null) ...[
                 const SizedBox(height: 14),
-                Text(
-                  _errorMessage!,
-                  key: const Key('forgot_error_text'),
-                  style: const TextStyle(
-                    color: AppColors.error,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _errorMessage!,
+                    key: const Key('forgot_error_text'),
+                    style: TextStyle(
+                      color: context.errorTextColor,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ],
 
-              const SizedBox(height: 36),
+              const SizedBox(height: 28),
 
-              SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
-                  key: const Key('forgot_submit_button'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accent,
-                    foregroundColor: AppColors.textDark,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    elevation: 0,
-                  ),
-                  onPressed: _isLoading ? null : _handleReset,
-                  child: Semantics(
-                    button: true,
-                    label: 'Send Reset Link',
-                    child: _isLoading
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.textDark,
-                            ),
-                          )
-                        : const Text(
-                            'Send Reset Link',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                  ),
-                ),
+              StudyButton(
+                buttonKey: const Key('forgot_submit_button'),
+                label: 'Send Reset Link',
+                isLoading: _isLoading,
+                onPressed: _handleReset,
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
 
               Center(
                 child: Semantics(
                   button: true,
                   label: 'Back to log in',
-                  child: GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: Text(
-                      'Back to log in',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: context.textColor,
+                  excludeSemantics: true,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppRadii.chip),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.pop(context);
+                    },
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: AppSizes.touchTargetAndroid,
+                        minHeight: AppSizes.touchTargetAndroid,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        child: Text(
+                          'Back to log in',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: context.textColor,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -242,6 +240,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

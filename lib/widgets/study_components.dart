@@ -1,7 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../constants/app_colors.dart';
 
 enum StudyBadgeTone { neutral, amber, emerald, error }
+
+enum StudyButtonVariant {
+  primary,
+  secondary,
+  outline,
+  ghost,
+  destructive,
+  destructiveOutline,
+}
+
+enum StudyButtonSize { sm, md, lg }
+
+enum StudyAlertTone { info, success, warning, error }
 
 /// Constrains page content to 640px on tablet/web while preserving 24px gutters.
 class StudyPageBody extends StatelessWidget {
@@ -37,6 +51,216 @@ class StudyPageBody extends StatelessWidget {
   }
 }
 
+/// Standardized button with shadcn-style [variant] and [size] APIs.
+class StudyButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onPressed;
+  final StudyButtonVariant variant;
+  final StudyButtonSize size;
+  final IconData? icon;
+  final bool isLoading;
+  final bool? fullWidth;
+  final bool enableHaptics;
+  final String? semanticLabel;
+  final Key? buttonKey;
+
+  const StudyButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.variant = StudyButtonVariant.primary,
+    this.size = StudyButtonSize.lg,
+    this.icon,
+    this.isLoading = false,
+    this.fullWidth,
+    this.enableHaptics = true,
+    this.semanticLabel,
+    this.buttonKey,
+  });
+
+  double get _minHeight {
+    switch (size) {
+      case StudyButtonSize.sm:
+        return AppSizes.touchTargetIos;
+      case StudyButtonSize.md:
+        return AppSizes.touchTargetAndroid;
+      case StudyButtonSize.lg:
+        return AppSizes.buttonMinHeight;
+    }
+  }
+
+  EdgeInsetsGeometry get _padding {
+    switch (size) {
+      case StudyButtonSize.sm:
+        return const EdgeInsets.symmetric(horizontal: 14, vertical: 10);
+      case StudyButtonSize.md:
+        return const EdgeInsets.symmetric(horizontal: 18, vertical: 12);
+      case StudyButtonSize.lg:
+        return const EdgeInsets.symmetric(
+          horizontal: AppSpacing.lg,
+          vertical: AppSpacing.md,
+        );
+    }
+  }
+
+  VoidCallback? _wrappedOnPressed() {
+    final cb = onPressed;
+    if (isLoading || cb == null) return null;
+    return () {
+      if (enableHaptics) {
+        if (variant == StudyButtonVariant.destructive) {
+          HapticFeedback.mediumImpact();
+        } else {
+          HapticFeedback.lightImpact();
+        }
+      }
+      cb();
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final minHeight = _minHeight;
+    final expand = fullWidth ?? (size == StudyButtonSize.lg);
+    final fontSize = size == StudyButtonSize.sm ? 13.0 : 15.0;
+
+    final Color bg;
+    final Color fg;
+    Color? borderColor;
+
+    switch (variant) {
+      case StudyButtonVariant.primary:
+        bg = c.amber;
+        fg = c.onAmber;
+      case StudyButtonVariant.secondary:
+        bg = c.surfaceMuted;
+        fg = c.textOnMuted;
+        borderColor = c.border;
+      case StudyButtonVariant.outline:
+        bg = c.surface;
+        fg = c.textPrimary;
+        borderColor = c.border;
+      case StudyButtonVariant.ghost:
+        bg = Colors.transparent;
+        fg = c.amberDark;
+      case StudyButtonVariant.destructive:
+        bg = context.isDark ? c.error : AppColors.errorInkLight;
+        fg = context.isDark ? AppColors.navy : AppColors.textLight;
+      case StudyButtonVariant.destructiveOutline:
+        bg = c.surface;
+        fg = c.errorText;
+        borderColor = c.errorText;
+    }
+
+    final content = isLoading
+        ? SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.2,
+              color: fg,
+            ),
+          )
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) ...[
+                ExcludeSemantics(
+                  child: Icon(icon, size: size == StudyButtonSize.sm ? 16 : 18, color: fg),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.textStyles.labelLarge?.copyWith(
+                    fontSize: fontSize,
+                    color: fg,
+                  ),
+                ),
+              ),
+            ],
+          );
+
+    final effectiveOnPressed = _wrappedOnPressed();
+    final minSize = Size(AppSizes.touchTargetAndroid, minHeight);
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(
+        size == StudyButtonSize.sm ? AppRadii.chip : AppRadii.cta,
+      ),
+    );
+
+    final Widget button;
+    if (variant == StudyButtonVariant.outline ||
+        variant == StudyButtonVariant.destructiveOutline) {
+      button = OutlinedButton(
+        key: buttonKey,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: bg,
+          foregroundColor: fg,
+          side: BorderSide(
+            color: borderColor ?? c.border,
+            width: AppBorders.hairline,
+          ),
+          minimumSize: minSize,
+          padding: _padding,
+          shape: shape,
+        ),
+        onPressed: effectiveOnPressed,
+        child: content,
+      );
+    } else if (variant == StudyButtonVariant.ghost) {
+      button = TextButton(
+        key: buttonKey,
+        style: TextButton.styleFrom(
+          foregroundColor: fg,
+          minimumSize: minSize,
+          padding: _padding,
+          shape: shape,
+        ),
+        onPressed: effectiveOnPressed,
+        child: content,
+      );
+    } else {
+      button = ElevatedButton(
+        key: buttonKey,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: bg,
+          foregroundColor: fg,
+          disabledBackgroundColor: c.surfaceMuted,
+          disabledForegroundColor: c.textOnMuted,
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          side: borderColor != null
+              ? BorderSide(color: borderColor, width: AppBorders.hairline)
+              : null,
+          minimumSize: minSize,
+          padding: _padding,
+          shape: shape,
+        ),
+        onPressed: effectiveOnPressed,
+        child: content,
+      );
+    }
+
+    return SizedBox(
+      width: expand ? double.infinity : null,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: minHeight),
+        child: Semantics(
+          button: true,
+          label: semanticLabel ?? label,
+          excludeSemantics: true,
+          child: button,
+        ),
+      ),
+    );
+  }
+}
+
 /// Primary pill CTA button (52px min height, 24px radius, 0 elevation).
 class StudyPrimaryButton extends StatelessWidget {
   final String label;
@@ -60,62 +284,17 @@ class StudyPrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final bg = isDestructive ? c.error : c.amber;
-    final fg = isDestructive ? AppColors.textLight : c.onAmber;
-
-    final child = isLoading
-        ? SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(
-              strokeWidth: 2.2,
-              color: fg,
-            ),
-          )
-        : Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 18, color: fg),
-                const SizedBox(width: AppSpacing.sm),
-              ],
-              Flexible(
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.textStyles.labelLarge?.copyWith(color: fg),
-                ),
-              ),
-            ],
-          );
-
-    return SizedBox(
-      width: double.infinity,
-      height: AppSizes.buttonMinHeight,
-      child: Semantics(
-        button: true,
-        label: semanticLabel ?? label,
-        excludeSemantics: true,
-        child: ElevatedButton(
-          key: buttonKey,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: bg,
-            foregroundColor: fg,
-            disabledBackgroundColor: c.border,
-            disabledForegroundColor: c.textSecondary,
-            elevation: 0,
-            shadowColor: Colors.transparent,
-            minimumSize: const Size.fromHeight(AppSizes.buttonMinHeight),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadii.cta),
-            ),
-          ),
-          onPressed: isLoading ? null : onPressed,
-          child: child,
-        ),
-      ),
+    return StudyButton(
+      label: label,
+      onPressed: onPressed,
+      variant: isDestructive
+          ? StudyButtonVariant.destructive
+          : StudyButtonVariant.primary,
+      size: StudyButtonSize.lg,
+      icon: icon,
+      isLoading: isLoading,
+      semanticLabel: semanticLabel,
+      buttonKey: buttonKey,
     );
   }
 }
@@ -141,55 +320,26 @@ class StudySecondaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final fg = isDestructive ? c.error : c.textPrimary;
-    final borderColor = isDestructive ? c.error : c.border;
-
-    return SizedBox(
-      width: double.infinity,
-      height: AppSizes.buttonMinHeight,
-      child: Semantics(
-        button: true,
-        label: semanticLabel ?? label,
-        excludeSemantics: true,
-        child: OutlinedButton(
-          key: buttonKey,
-          style: OutlinedButton.styleFrom(
-            backgroundColor: c.surface,
-            foregroundColor: fg,
-            side: BorderSide(color: borderColor, width: AppBorders.hairline),
-            minimumSize: const Size.fromHeight(AppSizes.buttonMinHeight),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadii.cta),
-            ),
-          ),
-          onPressed: onPressed,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 18, color: fg),
-                const SizedBox(width: AppSpacing.sm),
-              ],
-              Flexible(
-                child: Text(
-                  label,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.textStyles.labelLarge?.copyWith(color: fg),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return StudyButton(
+      label: label,
+      onPressed: onPressed,
+      variant: isDestructive
+          ? StudyButtonVariant.destructiveOutline
+          : StudyButtonVariant.outline,
+      size: StudyButtonSize.lg,
+      icon: icon,
+      semanticLabel: semanticLabel,
+      buttonKey: buttonKey,
     );
   }
 }
 
-/// Flat surface card with 16px radius, 1px hairline border, and zero shadows.
+/// Flat surface card with optional [header] and [footer] slots, 16px radius,
+/// 1px hairline border, and zero shadows.
 class StudyCard extends StatelessWidget {
   final Widget child;
+  final Widget? header;
+  final Widget? footer;
   final EdgeInsetsGeometry? padding;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -201,6 +351,8 @@ class StudyCard extends StatelessWidget {
   const StudyCard({
     super.key,
     required this.child,
+    this.header,
+    this.footer,
     this.padding,
     this.onTap,
     this.onLongPress,
@@ -218,9 +370,32 @@ class StudyCard extends StatelessWidget {
     final effectivePadding =
         padding ?? const EdgeInsets.all(AppSpacing.md);
 
+    final Widget bodyContent;
+    if (header == null && footer == null) {
+      bodyContent = child;
+    } else {
+      bodyContent = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (header != null) ...[
+            header!,
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          child,
+          if (footer != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            Divider(color: border, height: 1, thickness: AppBorders.hairline),
+            const SizedBox(height: AppSpacing.sm),
+            footer!,
+          ],
+        ],
+      );
+    }
+
     Widget content = Padding(
       padding: effectivePadding,
-      child: child,
+      child: bodyContent,
     );
 
     if (accentStripeColor != null) {
@@ -242,7 +417,12 @@ class StudyCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadii.card),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: onTap,
+          onTap: onTap == null
+              ? null
+              : () {
+                  HapticFeedback.selectionClick();
+                  onTap!();
+                },
           onLongPress: onLongPress,
           borderRadius: BorderRadius.circular(AppRadii.card),
           child: Container(
@@ -294,7 +474,7 @@ class StudyBadge extends StatelessWidget {
     switch (tone) {
       case StudyBadgeTone.amber:
         bg = c.amberTint;
-        fg = context.isDark ? c.amber : c.amberDark;
+        fg = c.amberDark;
         border = c.amber.withOpacity(0.35);
       case StudyBadgeTone.emerald:
         bg = c.emeraldTint;
@@ -302,11 +482,11 @@ class StudyBadge extends StatelessWidget {
         border = c.emerald.withOpacity(0.35);
       case StudyBadgeTone.error:
         bg = c.errorTint;
-        fg = c.error;
+        fg = c.errorText;
         border = c.error.withOpacity(0.35);
       case StudyBadgeTone.neutral:
         bg = c.surfaceMuted;
-        fg = c.textSecondary;
+        fg = c.textOnMuted;
         border = c.border;
     }
 
@@ -324,7 +504,7 @@ class StudyBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 13, color: fg),
+            ExcludeSemantics(child: Icon(icon, size: 13, color: fg)),
             const SizedBox(width: AppSpacing.xs),
           ],
           Text(
@@ -336,6 +516,109 @@ class StudyBadge extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Inline status/callout banner following shadcn Alert composition with
+/// WCAG AA contrast across light and dark modes.
+class StudyAlert extends StatelessWidget {
+  final String message;
+  final String? title;
+  final StudyAlertTone tone;
+  final IconData? icon;
+  final Widget? action;
+
+  const StudyAlert({
+    super.key,
+    required this.message,
+    this.title,
+    this.tone = StudyAlertTone.info,
+    this.icon,
+    this.action,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final Color bg;
+    final Color fg;
+    final Color border;
+    final IconData defaultIcon;
+
+    switch (tone) {
+      case StudyAlertTone.success:
+        bg = c.emeraldTint;
+        fg = c.emeraldText;
+        border = c.emeraldUi.withOpacity(0.45);
+        defaultIcon = Icons.check_circle_outline_rounded;
+      case StudyAlertTone.warning:
+        bg = c.amberTint;
+        fg = c.amberDark;
+        border = c.amber.withOpacity(0.45);
+        defaultIcon = Icons.info_outline_rounded;
+      case StudyAlertTone.error:
+        bg = c.errorTint;
+        fg = c.errorText;
+        border = c.error.withOpacity(0.45);
+        defaultIcon = Icons.error_outline_rounded;
+      case StudyAlertTone.info:
+        bg = c.surfaceMuted;
+        fg = c.textOnMuted;
+        border = c.border;
+        defaultIcon = Icons.info_outline_rounded;
+    }
+
+    return Semantics(
+      liveRegion: tone == StudyAlertTone.error || tone == StudyAlertTone.success,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(AppSpacing.sm + 4),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(AppRadii.chip),
+          border: Border.all(color: border, width: AppBorders.hairline),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ExcludeSemantics(
+              child: Icon(icon ?? defaultIcon, color: fg, size: 18),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (title != null) ...[
+                    Text(
+                      title!,
+                      style: context.textStyles.bodySmall?.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: fg,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                  ],
+                  Text(
+                    message,
+                    style: context.textStyles.bodySmall?.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: fg,
+                    ),
+                  ),
+                  if (action != null) ...[
+                    const SizedBox(height: AppSpacing.xs + 2),
+                    action!,
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -424,7 +707,7 @@ class StudyLinearProgress extends StatelessWidget {
             value: animatedValue,
             minHeight: height,
             backgroundColor: c.surfaceMuted,
-            valueColor: AlwaysStoppedAnimation<Color>(fillColor ?? c.emerald),
+            valueColor: AlwaysStoppedAnimation<Color>(fillColor ?? c.emeraldUi),
           );
         },
       ),
@@ -441,40 +724,57 @@ Future<bool> showStudyConfirmDialog(
   String cancelLabel = 'Cancel',
   bool isDestructive = false,
 }) async {
-  final c = context.colors;
   final result = await showDialog<bool>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        side: BorderSide(color: c.border, width: AppBorders.hairline),
-      ),
-      title: Text(title),
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext, false),
-          child: Text(cancelLabel),
+    builder: (dialogContext) {
+      final dc = dialogContext.colors;
+      final isDark = dialogContext.isDark;
+      return AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.card),
+          side: BorderSide(color: dc.border, width: AppBorders.hairline),
         ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: isDestructive ? c.error : c.amber,
-            foregroundColor: isDestructive ? AppColors.textLight : c.onAmber,
-            minimumSize: const Size(0, AppSizes.touchTargetAndroid),
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.md,
-              vertical: AppSpacing.sm + 2,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadii.cta),
-            ),
-            elevation: 0,
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(cancelLabel),
           ),
-          onPressed: () => Navigator.pop(dialogContext, true),
-          child: Text(confirmLabel),
-        ),
-      ],
-    ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: isDestructive
+                  ? (isDark ? dc.error : AppColors.errorInkLight)
+                  : dc.amber,
+              foregroundColor: isDestructive
+                  ? (isDark ? AppColors.navy : AppColors.textLight)
+                  : dc.onAmber,
+              minimumSize: const Size(
+                AppSizes.touchTargetAndroid,
+                AppSizes.touchTargetAndroid,
+              ),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm + 2,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadii.cta),
+              ),
+              elevation: 0,
+            ),
+            onPressed: () {
+              if (isDestructive) {
+                HapticFeedback.mediumImpact();
+              } else {
+                HapticFeedback.lightImpact();
+              }
+              Navigator.pop(dialogContext, true);
+            },
+            child: Text(confirmLabel),
+          ),
+        ],
+      );
+    },
   );
   return result == true;
 }

@@ -39,9 +39,16 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-              foregroundColor: Colors.white,
-              minimumSize: Size.zero,
+              backgroundColor: context.isDark
+                  ? context.colors.error
+                  : AppColors.errorInkLight,
+              foregroundColor: context.isDark
+                  ? AppColors.navy
+                  : AppColors.textLight,
+              minimumSize: const Size(
+                AppSizes.touchTargetAndroid,
+                AppSizes.touchTargetIos,
+              ),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             ),
             onPressed: () => Navigator.pop(dialogContext, true),

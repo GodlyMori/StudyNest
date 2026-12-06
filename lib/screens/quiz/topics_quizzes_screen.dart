@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_assets.dart';
 import '../../theme/app_theme.dart';
@@ -195,60 +196,67 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
               Semantics(
                 button: true,
                 label: 'Start Diagnostic Quiz',
-                child: GestureDetector(
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) =>
-                            const QuizScreen(isDiagnostic: true),
+                excludeSemantics: true,
+                child: Material(
+                  color: AppColors.navy,
+                  borderRadius: BorderRadius.circular(AppRadii.card),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppRadii.card),
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              const QuizScreen(isDiagnostic: true),
+                        ),
+                      ).then((_) => _loadMasteries());
+                    },
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(AppRadii.card),
+                        border: Border.all(
+                          color: AppColors.borderDark,
+                          width: AppBorders.hairline,
+                        ),
                       ),
-                    ).then((_) => _loadMasteries());
-                  },
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: AppColors.navy,
-                      borderRadius: BorderRadius.circular(AppRadii.card),
-                      border: Border.all(
-                        color: AppColors.borderDark,
-                        width: AppBorders.hairline,
-                      ),
-                    ),
-                    child: const Row(
-                      children: [
-                        _DiagnosticIconBox(),
-                        SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Diagnostic Quiz',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
+                      child: const Row(
+                        children: [
+                          _DiagnosticIconBox(),
+                          SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Diagnostic Quiz',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.textLight,
+                                  ),
                                 ),
-                              ),
-                              SizedBox(height: 4),
-                              Text(
-                                'Evaluate all topics for personalized ML study plans',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.textLightMuted,
+                                SizedBox(height: 4),
+                                Text(
+                                  'Evaluate all topics for personalized ML study plans',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textLightMuted,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                        Icon(
-                          Icons.arrow_forward_ios,
-                          color: Colors.white70,
-                          size: 16,
-                        ),
-                      ],
+                          Icon(
+                            Icons.arrow_forward_ios,
+                            color: AppColors.textLightMuted,
+                            size: 16,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -260,19 +268,26 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
               Semantics(
                 button: true,
                 label: 'Create Custom Quiz',
-                child: GestureDetector(
-                  key: const Key('custom_quiz_entry_button'),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const CustomQuizScreen(),
-                      ),
-                    ).then((_) => _loadMasteries());
-                  },
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(18),
+                excludeSemantics: true,
+                child: Material(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(AppRadii.card),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: const Key('custom_quiz_entry_button'),
+                    borderRadius: BorderRadius.circular(AppRadii.card),
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const CustomQuizScreen(),
+                        ),
+                      ).then((_) => _loadMasteries());
+                    },
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
                       color: c.surface,
                       borderRadius: BorderRadius.circular(AppRadii.card),
@@ -327,6 +342,7 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
                       ],
                     ),
                   ),
+                  ),
                 ),
               ),
 
@@ -359,11 +375,18 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
                       TextButton(
                         key: const Key('show_all_topics_button'),
                         onPressed: () {
+                          HapticFeedback.selectionClick();
                           setState(() => _isFocusedOnTopic = false);
                         },
                         style: TextButton.styleFrom(
-                          minimumSize: Size.zero,
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          minimumSize: const Size(
+                            AppSizes.touchTargetAndroid,
+                            AppSizes.touchTargetIos,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
                         ),
                         child: Text(
                           'Show all',
@@ -383,7 +406,7 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
                   context,
                   title: 'Mathematics',
                   icon: Icons.calculate_outlined,
-                  color: c.amber,
+                  color: c.amberDark,
                   topics: mathTopics,
                 ),
                 const SizedBox(height: 20),
@@ -394,7 +417,7 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
                   context,
                   title: 'Sciences',
                   icon: Icons.science_outlined,
-                  color: c.emerald,
+                  color: c.emeraldUi,
                   topics: scienceTopics,
                 ),
                 const SizedBox(height: 20),

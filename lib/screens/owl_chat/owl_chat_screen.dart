@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_assets.dart';
 import '../../services/owl_chat_service.dart';
@@ -100,6 +101,10 @@ class _OwlChatScreenState extends State<OwlChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final hasExtraSection = _isTyping || _greetingLoaded;
+    final itemCount = _messages.length + (hasExtraSection ? 1 : 0);
+
     return Scaffold(
       backgroundColor: AppColors.backgroundDark,
       appBar: AppBar(
@@ -108,10 +113,14 @@ class _OwlChatScreenState extends State<OwlChatScreen> {
         leading: Semantics(
           button: true,
           label: 'Back',
+          excludeSemantics: true,
           child: IconButton(
             tooltip: 'Back',
-            icon: const Icon(Icons.arrow_back, color: Colors.white),
-            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.arrow_back, color: AppColors.textLight),
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              Navigator.pop(context);
+            },
           ),
         ),
         title: Row(
@@ -132,218 +141,262 @@ class _OwlChatScreenState extends State<OwlChatScreen> {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: Colors.white,
+                color: AppColors.textLight,
               ),
             ),
           ],
         ),
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                children: [
-                  ..._messages.map((msg) {
-                    final isOwl = msg['isOwl'] as bool;
-                    final text = msg['text'] as String;
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppSizes.contentMaxWidth,
+            ),
+            child: FocusTraversalGroup(
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  itemCount: itemCount,
+                  itemBuilder: (context, index) {
+                    if (index < _messages.length) {
+                      final msg = _messages[index];
+                      final isOwl = msg['isOwl'] as bool;
+                      final text = msg['text'] as String;
 
-                    if (isOwl) {
-                      return Align(
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(vertical: 8),
-                          padding: const EdgeInsets.all(16),
-                          constraints: BoxConstraints(
-                            maxWidth: MediaQuery.of(context).size.width * 0.8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Text(
-                            text,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              color: AppColors.textDark,
-                              height: 1.4,
+                      if (isOwl) {
+                        return Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(vertical: 8),
+                            padding: const EdgeInsets.all(16),
+                            constraints: BoxConstraints(
+                              maxWidth: MediaQuery.of(context).size.width * 0.8,
                             ),
-                          ),
-                        ),
-                      );
-                    } else {
-                      return Align(
-                        alignment: Alignment.centerRight,
-                        child: Container(
-                          margin: const EdgeInsets.symmetric(vertical: 8),
-                          padding: const EdgeInsets.all(16),
-                          constraints: BoxConstraints(
-                            maxWidth: MediaQuery.of(context).size.width * 0.8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.accent,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Text(
-                            text,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textDark,
-                              height: 1.4,
+                            decoration: BoxDecoration(
+                              color: c.surface,
+                              borderRadius: BorderRadius.circular(16),
+                              border: context.isDark
+                                  ? Border.all(color: c.border, width: AppBorders.hairline)
+                                  : null,
                             ),
-                          ),
-                        ),
-                      );
-                    }
-                  }),
-
-                  if (_isTyping)
-                    Align(
-                      key: const Key('owl_typing_indicator'),
-                      alignment: Alignment.centerLeft,
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(vertical: 8),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppColors.accentDark,
-                              ),
-                            ),
-                            SizedBox(width: 10),
-                            Text(
-                              'Owl is thinking…',
+                            child: Text(
+                              text,
                               style: TextStyle(
-                                fontSize: 13,
-                                fontStyle: FontStyle.italic,
-                                color: AppColors.textSecondary,
+                                fontSize: 14,
+                                color: c.textPrimary,
+                                height: 1.4,
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                  if (_greetingLoaded) ...[
-                    const SizedBox(height: 16),
-
-                    // Quick Suggestion Chips (only after greeting is loaded)
-                    const Text(
-                      'Quick prompts',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    ..._suggestions.map((suggestion) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 8.0),
-                        child: Semantics(
-                          button: true,
-                          label: 'Ask Owl: $suggestion',
-                          child: GestureDetector(
-                            onTap: () => _sendMessage(suggestion),
-                            child: Container(
-                              width: double.infinity,
-                              height: 42,
-                              padding: const EdgeInsets.symmetric(horizontal: 16),
-                              decoration: BoxDecoration(
-                                color: AppColors.cardDarkElevated,
-                                borderRadius: BorderRadius.circular(21),
+                          ),
+                        );
+                      } else {
+                        return Align(
+                          alignment: Alignment.centerRight,
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(vertical: 8),
+                            padding: const EdgeInsets.all(16),
+                            constraints: BoxConstraints(
+                              maxWidth: MediaQuery.of(context).size.width * 0.8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: c.amber,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Text(
+                              text,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: c.onAmber,
+                                height: 1.4,
                               ),
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                suggestion,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                  color: Colors.white,
+                            ),
+                          ),
+                        );
+                      }
+                    }
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (_isTyping)
+                          Align(
+                            key: const Key('owl_typing_indicator'),
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              margin: const EdgeInsets.symmetric(vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: c.surface,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: c.amberDark,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    'Owl is thinking…',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontStyle: FontStyle.italic,
+                                      color: c.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        if (_greetingLoaded) ...[
+                          const SizedBox(height: 16),
+                          const Text(
+                            'Quick prompts',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textLightMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          ..._suggestions.map((suggestion) {
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 8.0),
+                              child: Semantics(
+                                button: true,
+                                label: 'Ask Owl: $suggestion',
+                                excludeSemantics: true,
+                                child: Material(
+                                  color: AppColors.cardDarkElevated,
+                                  borderRadius: BorderRadius.circular(24),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: InkWell(
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      _sendMessage(suggestion);
+                                    },
+                                    borderRadius: BorderRadius.circular(24),
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        minHeight: AppSizes.touchTargetAndroid,
+                                      ),
+                                      child: Container(
+                                        width: double.infinity,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 12,
+                                        ),
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          suggestion,
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                            color: AppColors.textLight,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
+                            );
+                          }),
+                        ],
+                      ],
+                    );
+                  },
+                ),
+              ),
+
+              // Input bar
+              Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 56),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(
+                      color: c.inputBorder,
+                      width: AppBorders.hairline,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          textField: true,
+                          label: 'Ask Owl a question',
+                          child: TextField(
+                            controller: _controller,
+                            style: TextStyle(fontSize: 15, color: c.textPrimary),
+                            decoration: InputDecoration(
+                              hintText: 'Ask Owl anything…',
+                              hintStyle: TextStyle(
+                                fontSize: 14,
+                                color: c.textSecondary,
+                              ),
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              contentPadding: EdgeInsets.zero,
+                              filled: false,
+                            ),
+                            onSubmitted: (text) {
+                              HapticFeedback.lightImpact();
+                              _sendMessage(text);
+                            },
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Semantics(
+                        button: true,
+                        label: 'Send message to Owl',
+                        excludeSemantics: true,
+                        child: Material(
+                          color: c.amber,
+                          shape: const CircleBorder(),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              _sendMessage(_controller.text);
+                            },
+                            child: SizedBox(
+                              width: AppSizes.touchTargetAndroid,
+                              height: AppSizes.touchTargetAndroid,
+                              child: Icon(
+                                Icons.arrow_forward,
+                                color: c.onAmber,
+                                size: 20,
+                              ),
                             ),
                           ),
                         ),
-                      );
-                    }),
-                  ],
-                ],
-              ),
-            ),
-
-            // Input bar
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Container(
-                height: 56,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(28),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _controller,
-                        decoration: const InputDecoration(
-                          labelText: 'Ask Owl a question',
-                          hintText: 'Ask Owl anything…',
-                          hintStyle: TextStyle(
-                            fontSize: 14,
-                            color: AppColors.textSecondary,
-                          ),
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          contentPadding: EdgeInsets.zero,
-                          filled: false,
-                        ),
-                        onSubmitted: (text) => _sendMessage(text),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Semantics(
-                      button: true,
-                      label: 'Send message to Owl',
-                      child: GestureDetector(
-                        onTap: () => _sendMessage(_controller.text),
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: const BoxDecoration(
-                            color: AppColors.accent,
-                            shape: BoxShape.circle,
-                          ),
-                          alignment: Alignment.center,
-                          child: const Icon(
-                            Icons.arrow_forward,
-                            color: AppColors.textDark,
-                            size: 20,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
+        ),
+        ),
         ),
       ),
     );

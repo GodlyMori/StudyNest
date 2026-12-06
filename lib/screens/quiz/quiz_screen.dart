@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_assets.dart';
 import '../../theme/app_theme.dart';
@@ -781,23 +782,41 @@ class _QuizScreenState extends State<QuizScreen> {
                     Semantics(
                       button: true,
                       label: 'Leave quiz',
+                      excludeSemantics: true,
                       child: InkWell(
                         borderRadius: BorderRadius.circular(AppRadii.chip),
-                        onTap: _confirmAndLeaveQuiz,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          child: Row(
-                            children: [
-                              Icon(Icons.arrow_back, size: 16, color: c.textSecondary),
-                              const SizedBox(width: 4),
-                              Text(
-                                _displaySubject,
-                                style: textStyles.bodySmall?.copyWith(
-                                  fontSize: 14,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          _confirmAndLeaveQuiz();
+                        },
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: AppSizes.touchTargetAndroid,
+                            minHeight: AppSizes.touchTargetAndroid,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 12,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.arrow_back,
+                                  size: 16,
                                   color: c.textSecondary,
                                 ),
-                              ),
-                            ],
+                                const SizedBox(width: 4),
+                                Text(
+                                  _displaySubject,
+                                  style: textStyles.bodySmall?.copyWith(
+                                    fontSize: 14,
+                                    color: c.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -805,22 +824,31 @@ class _QuizScreenState extends State<QuizScreen> {
                     Semantics(
                       button: true,
                       label: 'Chat with Owl AI',
-                      child: GestureDetector(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => const OwlChatScreen()),
-                          );
-                        },
-                        child: SizedBox(
-                          width: 46,
-                          height: 46,
-                          child: Image.asset(
-                            AppAssets.owlSitting,
-                            fit: BoxFit.contain,
-                            excludeFromSemantics: true,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Icon(Icons.school, color: c.amber),
+                      excludeSemantics: true,
+                      child: Material(
+                        color: Colors.transparent,
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const OwlChatScreen(),
+                              ),
+                            );
+                          },
+                          child: SizedBox(
+                            width: AppSizes.touchTargetAndroid,
+                            height: AppSizes.touchTargetAndroid,
+                            child: Image.asset(
+                              AppAssets.owlSitting,
+                              fit: BoxFit.contain,
+                              excludeFromSemantics: true,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  Icon(Icons.school, color: c.amberDark),
+                            ),
                           ),
                         ),
                       ),
@@ -920,14 +948,18 @@ class _QuizScreenState extends State<QuizScreen> {
                   if (_isAnswered) {
                     if (isCorrectOption) {
                       bgColor = c.emeraldTint;
-                      borderColor = c.emerald;
+                      borderColor = c.emeraldUi;
                       textColor = c.textPrimary;
-                      trailingIcon = Icon(Icons.check_circle, color: c.emerald, size: 20);
+                      trailingIcon = ExcludeSemantics(
+                        child: Icon(Icons.check_circle, color: c.emeraldUi, size: 20),
+                      );
                     } else if (isSelected) {
                       bgColor = c.errorTint;
-                      borderColor = c.error;
-                      textColor = c.error;
-                      trailingIcon = Icon(Icons.cancel, color: c.error, size: 20);
+                      borderColor = c.errorText;
+                      textColor = c.errorText;
+                      trailingIcon = ExcludeSemantics(
+                        child: Icon(Icons.cancel, color: c.errorText, size: 20),
+                      );
                     }
                   }
 
@@ -937,10 +969,18 @@ class _QuizScreenState extends State<QuizScreen> {
                       button: true,
                       selected: isSelected,
                       label: 'Option ${String.fromCharCode(65 + index)}: ${question.options[index]}',
-                      child: GestureDetector(
-                        key: Key('quiz_option_$index'),
-                        onTap: () => _onOptionTapped(index),
-                        child: AnimatedContainer(
+                      child: Material(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(AppRadii.card),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          key: Key('quiz_option_$index'),
+                          borderRadius: BorderRadius.circular(AppRadii.card),
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            _onOptionTapped(index);
+                          },
+                          child: AnimatedContainer(
                           duration: disableAnimations
                               ? Duration.zero
                               : AppDurations.stateTransition,
@@ -981,6 +1021,7 @@ class _QuizScreenState extends State<QuizScreen> {
                           ),
                         ),
                       ),
+                    ),
                     ),
                   );
                 }),

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_assets.dart';
+import '../../widgets/study_components.dart';
 import '../../services/network_service.dart';
 import '../../services/supabase_service.dart';
 import '../../services/attempt_sync_service.dart';
@@ -154,38 +156,54 @@ class _LoginScreenState extends State<LoginScreen> {
     return Scaffold(
       backgroundColor: context.scaffoldBackgroundColor,
       appBar: AppBar(
-        leadingWidth: 100,
+        leadingWidth: 108,
         leading: Semantics(
           button: true,
           label: 'Back',
-          child: GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: const Padding(
-              padding: EdgeInsets.only(left: 20.0),
-              child: Row(
-                children: [
-                  Icon(Icons.arrow_back, size: 18, color: AppColors.textSecondary),
-                  SizedBox(width: 4),
-                  Text(
-                    'Back',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: AppColors.textSecondary,
-                      fontWeight: FontWeight.w500,
+          excludeSemantics: true,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadii.chip),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              Navigator.pop(context);
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: AppSizes.touchTargetAndroid,
+                minHeight: AppSizes.touchTargetAndroid,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 20.0, right: 8.0),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.arrow_back,
+                      size: 18,
+                      color: context.textSecondaryColor,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 4),
+                    Text(
+                      'Back',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: context.textSecondaryColor,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+        child: FocusTraversalGroup(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               const SizedBox(height: 12),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -215,11 +233,11 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        const Text(
+                        Text(
                           'Log in to continue learning.',
                           style: TextStyle(
                             fontSize: 13,
-                            color: AppColors.textSecondary,
+                            color: context.textSecondaryColor,
                           ),
                         ),
                       ],
@@ -248,10 +266,16 @@ class _LoginScreenState extends State<LoginScreen> {
                     setState(() => _errorMessage = null);
                   }
                 },
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Email',
                   hintText: 'you@example.com',
-                  prefixIcon: Icon(Icons.mail_outline, size: 20, color: AppColors.textSecondary),
+                  prefixIcon: ExcludeSemantics(
+                    child: Icon(
+                      Icons.mail_outline,
+                      size: 20,
+                      color: context.textSecondaryColor,
+                    ),
+                  ),
                 ),
               ),
 
@@ -278,18 +302,28 @@ class _LoginScreenState extends State<LoginScreen> {
                 decoration: InputDecoration(
                   labelText: 'Password',
                   hintText: 'Enter your password',
-                  prefixIcon: const Icon(Icons.lock_outline, size: 20, color: AppColors.textSecondary),
+                  prefixIcon: ExcludeSemantics(
+                    child: Icon(
+                      Icons.lock_outline,
+                      size: 20,
+                      color: context.textSecondaryColor,
+                    ),
+                  ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
                     borderSide: BorderSide(
-                      color: _errorMessage != null ? AppColors.error : context.borderColor,
+                      color: _errorMessage != null
+                          ? context.errorTextColor
+                          : context.inputBorderColor,
                       width: _errorMessage != null ? 1.5 : 1.0,
                     ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
                     borderSide: BorderSide(
-                      color: _errorMessage != null ? AppColors.error : AppColors.accent,
+                      color: _errorMessage != null
+                          ? context.errorTextColor
+                          : context.amberAccentTextColor,
                       width: 2.0,
                     ),
                   ),
@@ -298,9 +332,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     icon: Icon(
                       _obscurePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined,
                       size: 20,
-                      color: AppColors.textSecondary,
+                      color: context.textSecondaryColor,
                     ),
                     onPressed: () {
+                      HapticFeedback.selectionClick();
                       setState(() {
                         _obscurePassword = !_obscurePassword;
                       });
@@ -312,17 +347,20 @@ class _LoginScreenState extends State<LoginScreen> {
               // Frame 36 Error Message Text
               if (_errorMessage != null) ...[
                 const SizedBox(height: 12),
-                Text(
-                  _errorMessage!,
-                  style: const TextStyle(
-                    color: AppColors.error,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _errorMessage!,
+                    style: TextStyle(
+                      color: context.errorTextColor,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ],
 
-              const SizedBox(height: 14),
+              const SizedBox(height: 8),
 
               // Forgot Password Link
               Align(
@@ -330,8 +368,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Semantics(
                   button: true,
                   label: 'Forgot password',
-                  child: GestureDetector(
+                  excludeSemantics: true,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppRadii.chip),
                     onTap: () {
+                      HapticFeedback.selectionClick();
                       Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -339,66 +380,48 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       );
                     },
-                    child: Text(
-                      'Forgot password?',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: context.textColor,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: AppSizes.touchTargetAndroid,
+                        minHeight: AppSizes.touchTargetAndroid,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                        child: Text(
+                          'Forgot password?',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: context.textColor,
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
 
-              const SizedBox(height: 32),
+              const SizedBox(height: 24),
 
               // Log In Button (Amber)
-              SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accent,
-                    foregroundColor: AppColors.textDark,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    elevation: 0,
-                  ),
-                  onPressed: _isLoading ? null : _handleLogin,
-                  child: Semantics(
-                    button: true,
-                    label: 'Log In',
-                    child: _isLoading
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.textDark,
-                            ),
-                          )
-                        : const Text(
-                            'Log In',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                  ),
-                ),
+              StudyButton(
+                label: 'Log In',
+                isLoading: _isLoading,
+                onPressed: _handleLogin,
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
 
               // Register Link
               Center(
                 child: Semantics(
                   button: true,
                   label: 'Create new account',
-                  child: GestureDetector(
+                  excludeSemantics: true,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppRadii.chip),
                     onTap: () {
+                      HapticFeedback.selectionClick();
                       Navigator.pushReplacement(
                         context,
                         MaterialPageRoute(
@@ -406,22 +429,31 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       );
                     },
-                    child: RichText(
-                      text: TextSpan(
-                        text: 'New to StudyNest? ',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: AppColors.textSecondary,
-                        ),
-                        children: [
-                          TextSpan(
-                            text: 'Create account',
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: AppSizes.touchTargetAndroid,
+                        minHeight: AppSizes.touchTargetAndroid,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        child: RichText(
+                          text: TextSpan(
+                            text: 'New to StudyNest? ',
                             style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              color: context.textColor,
+                              fontSize: 14,
+                              color: context.textSecondaryColor,
                             ),
+                            children: [
+                              TextSpan(
+                                text: 'Create account',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: context.textColor,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -429,6 +461,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

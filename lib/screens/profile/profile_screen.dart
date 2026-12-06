@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../constants/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/study_components.dart';
@@ -149,234 +150,343 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final level = XpService.levelFor(_totalXp);
 
     final c = context.colors;
+    Widget buildHistoryRow(int reverseIndex) {
+      final s = _quizScores[_quizScores.length - 1 - reverseIndex];
+      final rawSubject = (s['subject'] as String?)?.trim();
+      final title = (rawSubject != null && rawSubject.isNotEmpty)
+          ? rawSubject
+          : 'Quiz';
+      final rawScore = s['score'];
+      final rawGrade = (s['grade'] as String?)?.trim();
+      final parts = <String>[
+        'Recent',
+        if (rawScore != null) '$rawScore%',
+        if (rawGrade != null && rawGrade.isNotEmpty) rawGrade,
+      ];
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12.0),
+        child: _buildQuizHistoryItem(
+          context,
+          title: title,
+          subtitle: parts.join(', '),
+        ),
+      );
+    }
+
+    final headerSection = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+                        // Top Title + Settings Icon
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Profile & Progress',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                  color: context.textColor,
+                                ),
+                              ),
+                            ),
+                            Semantics(
+                              button: true,
+                              label: 'Open settings',
+                              excludeSemantics: true,
+                              child: IconButton(
+                                tooltip: 'Open settings',
+                                icon: Icon(
+                                  Icons.settings_outlined,
+                                  color: context.textColor,
+                                ),
+                                onPressed: () {
+                                  HapticFeedback.selectionClick();
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          const SettingsScreen(),
+                                    ),
+                                  ).then((_) => _loadProfileAndScores());
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        // User Info Row
+                        Row(
+                          children: [
+                            ExcludeSemantics(
+                              child: Container(
+                                width: 72,
+                                height: 72,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  initials,
+                                  style: const TextStyle(
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.textLight,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    displayName,
+                                    style: TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.bold,
+                                      color: context.textColor,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${isGuest ? "Guest" : "Student"} | Level $level | ${XpService.formatXp(_totalXp)} XP',
+                                    key: const Key('profile_level_xp_text'),
+                                    style: AppTextStyles.tabular(
+                                      TextStyle(
+                                        fontSize: 13,
+                                        color: c.textSecondary,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Builder(
+                                    builder: (context) {
+                                      final streak =
+                                          _streakData?.currentStreak ?? 0;
+                                      final goal = _streakData?.dailyGoal ?? 1;
+                                      final goalLabel =
+                                          '$goal ${goal == 1 ? "quiz" : "quizzes"}/day';
+                                      return Text(
+                                        '$streak-Day Streak, Goal: $goalLabel',
+                                        style: AppTextStyles.tabular(
+                                          TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: c.emeraldText,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 20),
+
+                        // Daily Goal & Streak Freeze Card (Task 5.4)
+                        _buildDailyGoalAndStreakCard(),
+
+                        const SizedBox(height: 24),
+
+                        // Topic Mastery & Analytics Section (Task 5.3)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Topic mastery',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: context.textColor,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Text(
+                              'Tap topic to practice',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: context.textSecondaryColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+                    );
+
+    final emptyTopicSection = EmptyStateView(
+      icon: Icons.analytics_outlined,
+      title: 'No topic mastery yet',
+      message: 'Complete a quiz to see your mastery progress by topic.',
+      actionLabel: 'Take a Quiz',
+      onAction: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const TopicsQuizzesScreen(),
+          ),
+        ).then((_) => _loadProfileAndScores());
+      },
+    );
+
+    final historyTitle = Text(
+      'Quiz history',
+      style: TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.bold,
+        color: context.textColor,
+      ),
+    );
+
+    final emptyHistorySection = EmptyStateView(
+      icon: Icons.quiz_outlined,
+      title: 'No quiz history yet',
+      message:
+          'Complete your first quiz to track your scores, mastery, and streaks.',
+      actionLabel: 'Take a Quiz',
+      onAction: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => const TopicsQuizzesScreen()),
+        );
+      },
+    );
+
+    final logoutButton = StudySecondaryButton(
+      label: 'Log Out',
+      isDestructive: true,
+      onPressed: _confirmLogout,
+    );
+
+    final useSliverList =
+        (_topicProgressList.length + _quizScores.length) > 15;
+
     return Scaffold(
       backgroundColor: c.scaffoldBackground,
       body: SafeArea(
-        child: StudyPageBody(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.pageGutter,
-            vertical: AppSpacing.md,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Top Title + Settings Icon
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Profile & Progress',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: context.textColor,
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
+            child: useSliverList
+                ? CustomScrollView(
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.pageGutter,
+                          AppSpacing.md,
+                          AppSpacing.pageGutter,
+                          0,
+                        ),
+                        sliver: SliverToBoxAdapter(child: headerSection),
                       ),
-                    ),
-                  ),
-                  Semantics(
-                    button: true,
-                    label: 'Open settings',
-                    child: IconButton(
-                      tooltip: 'Open settings',
-                      icon: Icon(Icons.settings_outlined, color: context.textColor),
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (context) => const SettingsScreen()),
-                        ).then((_) => _loadProfileAndScores());
-                      },
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 16),
-
-              // User Info Row
-              Row(
-                children: [
-                  Container(
-                    width: 72,
-                    height: 72,
-                    decoration: const BoxDecoration(
-                      color: AppColors.primary,
-                      shape: BoxShape.circle,
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      initials,
-                      style: const TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                      if (_topicProgressList.isNotEmpty)
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.pageGutter,
+                          ),
+                          sliver: SliverList(
+                            delegate: SliverChildBuilderDelegate(
+                              (context, index) => Padding(
+                                padding: const EdgeInsets.only(bottom: 12.0),
+                                child: _buildTopicProgressCard(
+                                  context,
+                                  _topicProgressList[index],
+                                ),
+                              ),
+                              childCount: _topicProgressList.length,
+                            ),
+                          ),
+                        )
+                      else
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.pageGutter,
+                          ),
+                          sliver: SliverToBoxAdapter(child: emptyTopicSection),
+                        ),
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.pageGutter,
+                          28,
+                          AppSpacing.pageGutter,
+                          14,
+                        ),
+                        sliver: SliverToBoxAdapter(child: historyTitle),
                       ),
+                      if (_quizScores.isNotEmpty)
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.pageGutter,
+                          ),
+                          sliver: SliverList(
+                            delegate: SliverChildBuilderDelegate(
+                              (context, index) => buildHistoryRow(index),
+                              childCount: _quizScores.length,
+                            ),
+                          ),
+                        )
+                      else
+                        SliverPadding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.pageGutter,
+                          ),
+                          sliver: SliverToBoxAdapter(child: emptyHistorySection),
+                        ),
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.pageGutter,
+                          32,
+                          AppSpacing.pageGutter,
+                          20,
+                        ),
+                        sliver: SliverToBoxAdapter(child: logoutButton),
+                      ),
+                    ],
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.pageGutter,
+                      vertical: AppSpacing.md,
                     ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          displayName,
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: context.textColor,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${isGuest ? "Guest" : "Student"} | Level $level | ${XpService.formatXp(_totalXp)} XP',
-                          key: const Key('profile_level_xp_text'),
-                          style: AppTextStyles.tabular(
-                            TextStyle(
-                              fontSize: 13,
-                              color: c.textSecondary,
+                        headerSection,
+                        if (_topicProgressList.isNotEmpty)
+                          ..._topicProgressList.map(
+                            (progress) => Padding(
+                              padding: const EdgeInsets.only(bottom: 12.0),
+                              child: _buildTopicProgressCard(context, progress),
                             ),
-                          ),
-                        ),
+                          )
+                        else
+                          emptyTopicSection,
+                        const SizedBox(height: 28),
+                        historyTitle,
+                        const SizedBox(height: 14),
+                        if (_quizScores.isNotEmpty)
+                          ...List.generate(_quizScores.length, buildHistoryRow)
+                        else
+                          emptyHistorySection,
+                        const SizedBox(height: 32),
+                        logoutButton,
                         const SizedBox(height: 4),
-                        Builder(
-                          builder: (context) {
-                            final streak = _streakData?.currentStreak ?? 0;
-                            final goal = _streakData?.dailyGoal ?? 1;
-                            final goalLabel =
-                                '$goal ${goal == 1 ? "quiz" : "quizzes"}/day';
-                            return Text(
-                              '$streak-Day Streak, Goal: $goalLabel',
-                              style: AppTextStyles.tabular(
-                                TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: c.emeraldText,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
                       ],
                     ),
                   ),
-                ],
-              ),
-
-              const SizedBox(height: 20),
-
-              // Daily Goal & Streak Freeze Card (Task 5.4)
-              _buildDailyGoalAndStreakCard(),
-
-              const SizedBox(height: 24),
-
-              // Topic Mastery & Analytics Section (Task 5.3)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Topic mastery',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: context.textColor,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Text(
-                    'Tap topic to practice',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: context.textSecondaryColor,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              if (_topicProgressList.isNotEmpty)
-                ..._topicProgressList.map((progress) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12.0),
-                      child: _buildTopicProgressCard(context, progress),
-                    ))
-              else
-                EmptyStateView(
-                  icon: Icons.analytics_outlined,
-                  title: 'No topic mastery yet',
-                  message: 'Complete a quiz to see your mastery progress by topic.',
-                  actionLabel: 'Take a Quiz',
-                  onAction: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => const TopicsQuizzesScreen()),
-                    ).then((_) => _loadProfileAndScores());
-                  },
-                ),
-
-              const SizedBox(height: 28),
-
-              // Quiz History Section
-              Text(
-                'Quiz history',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: context.textColor,
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              if (_quizScores.isNotEmpty)
-                ..._quizScores.reversed.map((s) {
-                  final rawSubject = (s['subject'] as String?)?.trim();
-                  final title =
-                      (rawSubject != null && rawSubject.isNotEmpty)
-                          ? rawSubject
-                          : 'Quiz';
-                  final rawScore = s['score'];
-                  final rawGrade = (s['grade'] as String?)?.trim();
-                  final parts = <String>[
-                    'Recent',
-                    if (rawScore != null) '$rawScore%',
-                    if (rawGrade != null && rawGrade.isNotEmpty) rawGrade,
-                  ];
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 12.0),
-                    child: _buildQuizHistoryItem(
-                      context,
-                      title: title,
-                      subtitle: parts.join(', '),
-                    ),
-                  );
-                })
-              else
-                EmptyStateView(
-                  icon: Icons.quiz_outlined,
-                  title: 'No quiz history yet',
-                  message: 'Complete your first quiz to track your scores, mastery, and streaks.',
-                  actionLabel: 'Take a Quiz',
-                  onAction: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => const TopicsQuizzesScreen()),
-                    );
-                  },
-                ),
-
-              const SizedBox(height: 32),
-
-              // Log Out Button (Figma Frame 09 Profile for Log Out)
-              StudySecondaryButton(
-                label: 'Log Out',
-                isDestructive: true,
-                onPressed: _confirmLogout,
-              ),
-
-              const SizedBox(height: 20),
-            ],
           ),
         ),
       ),
@@ -411,10 +521,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         color: c.amberTint,
                         borderRadius: BorderRadius.circular(AppRadii.chip),
                       ),
-                      child: Icon(
-                        Icons.flag_outlined,
-                        color: c.amber,
-                        size: 20,
+                      child: ExcludeSemantics(
+                        child: Icon(
+                          Icons.flag_outlined,
+                          color: c.amberDark,
+                          size: 20,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -613,10 +725,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             child: Text(
                               data.subject,
-                              style: const TextStyle(
-                                fontSize: 11,
+                              style: TextStyle(
+                                fontSize: 12,
                                 fontWeight: FontWeight.w500,
-                                color: AppColors.textSecondary,
+                                color: context.textOnMutedColor,
                               ),
                             ),
                           ),
@@ -634,12 +746,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         )
                       else
-                        const Text(
+                        Text(
                           'No attempts yet',
                           style: TextStyle(
                             fontSize: 12,
                             fontStyle: FontStyle.italic,
-                            color: AppColors.textSecondary,
+                            color: context.textSecondaryColor,
                           ),
                         ),
                     ],
@@ -702,9 +814,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 4),
               Text(
                 subtitle,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: AppColors.textSecondary,
+                  color: context.textSecondaryColor,
                 ),
               ),
             ],
@@ -712,8 +824,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Semantics(
             button: true,
             label: 'Retake $title quiz',
-            child: GestureDetector(
+            excludeSemantics: true,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadii.chip),
               onTap: () {
+                HapticFeedback.lightImpact();
                 final normalized = title.trim().toLowerCase();
                 Navigator.push(
                   context,
@@ -731,12 +846,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ).then((_) => _loadProfileAndScores());
               },
-              child: Text(
-                'Retake',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: context.emeraldTextColor,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minWidth: AppSizes.touchTargetAndroid,
+                  minHeight: AppSizes.touchTargetAndroid,
+                ),
+                child: Container(
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  child: Text(
+                    'Retake',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: context.emeraldTextColor,
+                    ),
+                  ),
                 ),
               ),
             ),

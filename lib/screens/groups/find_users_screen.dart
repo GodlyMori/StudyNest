@@ -381,8 +381,11 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
                                     onPressed: _clearSearch,
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: AppColors.primary,
-                                      foregroundColor: Colors.white,
-                                      minimumSize: Size.zero,
+                                      foregroundColor: AppColors.textLight,
+                                      minimumSize: const Size(
+                                        AppSizes.touchTargetAndroid,
+                                        AppSizes.touchTargetIos,
+                                      ),
                                       shape: RoundedRectangleBorder(
                                         borderRadius: BorderRadius.circular(12),
                                       ),
@@ -462,7 +465,10 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
                                             label: '${user.name} already invited',
                                             child: OutlinedButton(
                                               style: OutlinedButton.styleFrom(
-                                                minimumSize: Size.zero,
+                                                minimumSize: const Size(
+                                                  AppSizes.touchTargetAndroid,
+                                                  AppSizes.touchTargetIos,
+                                                ),
                                                 padding: const EdgeInsets.symmetric(
                                                   horizontal: 12,
                                                   vertical: 8,
@@ -473,15 +479,21 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
                                                 side: BorderSide(color: context.borderColor),
                                               ),
                                               onPressed: null,
-                                              child: const Row(
+                                              child: Row(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
-                                                  Icon(Icons.check, size: 14, color: AppColors.success),
-                                                  SizedBox(width: 4),
+                                                  ExcludeSemantics(
+                                                    child: Icon(
+                                                      Icons.check,
+                                                      size: 14,
+                                                      color: context.emeraldUiColor,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 4),
                                                   Text(
                                                     'Invited',
                                                     style: TextStyle(
-                                                      color: AppColors.textSecondary,
+                                                      color: context.textSecondaryColor,
                                                       fontSize: 12,
                                                     ),
                                                   ),
@@ -498,7 +510,10 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
                                                     borderRadius: BorderRadius.circular(12),
                                                   ),
                                                   elevation: 0,
-                                                  minimumSize: Size.zero,
+                                                  minimumSize: const Size(
+                                                    AppSizes.touchTargetAndroid,
+                                                    AppSizes.touchTargetIos,
+                                                  ),
                                                   padding: const EdgeInsets.symmetric(
                                                     horizontal: 16,
                                                     vertical: 8,

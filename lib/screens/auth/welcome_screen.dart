@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_assets.dart';
 import '../../theme/app_theme.dart';
@@ -253,6 +254,7 @@ class WelcomeScreen extends StatelessWidget {
                                 ),
                               ),
                               onPressed: () {
+                                HapticFeedback.lightImpact();
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
@@ -263,6 +265,7 @@ class WelcomeScreen extends StatelessWidget {
                               child: Semantics(
                                 button: true,
                                 label: 'Create account',
+                                excludeSemantics: true,
                                 child: Text(
                                   'Create account',
                                   style: textTheme.labelLarge?.copyWith(
@@ -292,10 +295,14 @@ class WelcomeScreen extends StatelessWidget {
                                   AppSizes.buttonMinHeight,
                                 ),
                               ),
-                              onPressed: () => _showGuestPrompt(context),
+                              onPressed: () {
+                                HapticFeedback.lightImpact();
+                                _showGuestPrompt(context);
+                              },
                               child: Semantics(
                                 button: true,
                                 label: 'Continue as guest',
+                                excludeSemantics: true,
                                 child: Text(
                                   'Continue as guest',
                                   style: textTheme.labelLarge?.copyWith(
@@ -314,9 +321,11 @@ class WelcomeScreen extends StatelessWidget {
                           Semantics(
                             button: true,
                             label: 'Log in to existing account',
+                            excludeSemantics: true,
                             child: InkWell(
                               borderRadius: BorderRadius.circular(AppRadii.chip),
                               onTap: () {
+                                HapticFeedback.selectionClick();
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
@@ -324,16 +333,22 @@ class WelcomeScreen extends StatelessWidget {
                                   ),
                                 );
                               },
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.md,
-                                  vertical: AppSpacing.sm + 4,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minWidth: AppSizes.touchTargetAndroid,
+                                  minHeight: AppSizes.touchTargetAndroid,
                                 ),
-                                child: Text(
-                                  'Already have an account? Log in',
-                                  style: textTheme.bodySmall?.copyWith(
-                                    fontSize: 14,
-                                    color: AppColors.textLightMuted,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                    vertical: AppSpacing.sm + 4,
+                                  ),
+                                  child: Text(
+                                    'Already have an account? Log in',
+                                    style: textTheme.bodySmall?.copyWith(
+                                      fontSize: 14,
+                                      color: AppColors.textLightMuted,
+                                    ),
                                   ),
                                 ),
                               ),

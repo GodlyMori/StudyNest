@@ -24,15 +24,19 @@ class TopicTrendLine extends StatelessWidget {
       return const SizedBox();
     }
 
-    final color = isImproving ? AppColors.success : AppColors.accent;
+    final color = isImproving
+        ? context.emeraldUiColor
+        : context.amberAccentTextColor;
 
-    return SizedBox(
-      width: width,
-      height: height,
-      child: CustomPaint(
-        painter: _TrendLinePainter(
-          points: points,
-          lineColor: color,
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: width,
+        height: height,
+        child: CustomPaint(
+          painter: _TrendLinePainter(
+            points: points,
+            lineColor: color,
+          ),
         ),
       ),
     );
