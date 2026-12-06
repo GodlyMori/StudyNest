@@ -7,11 +7,27 @@ import '../../widgets/notification_permission_dialog.dart';
 
 class AddStudySessionScreen extends StatefulWidget {
   final String? initialDay;
+  final DateTime? initialDate;
+  final StudySession? existingSession;
 
   const AddStudySessionScreen({
     super.key,
     this.initialDay,
+    this.initialDate,
+    this.existingSession,
   });
+
+  static const List<int> durationOptions = [15, 30, 45, 60, 90];
+
+  static const List<String> typeOptions = [
+    'Self Study',
+    'Review',
+    'Spaced Review',
+    'Group Study',
+    'Notes & Memorization',
+  ];
+
+  static int _sessionSeq = 0;
 
   static const List<String> _weekDaysList = [
     'Mon',
@@ -51,8 +67,8 @@ class AddStudySessionScreen extends StatefulWidget {
     return '$dayName, ${date.day} $monthAbbr ${date.year}';
   }
 
-  /// Shared session-creation helper used by both the Add Study Session form
-  /// and one-tap SM-2 due-review suggestions on the Planner screen.
+  /// Shared session-creation/update helper used by both the Add/Edit Study Session
+  /// form and one-tap SM-2 due-review suggestions on the Planner screen.
   static Future<StudySession> createAndSaveSession({
     required String title,
     required String subject,
@@ -60,28 +76,43 @@ class AddStudySessionScreen extends StatefulWidget {
     required TimeOfDay scheduledTime,
     required bool reminderEnabled,
     String type = 'Self Study',
+    int durationMinutes = 30,
+    String status = 'Scheduled',
     String? dayOverride,
+    String? existingId,
+    int? previousNotificationId,
   }) async {
-    final dayName = dayOverride ?? _weekDaysList[scheduledDate.weekday - 1];
+    final normalizedDate = StudySession.normalizeDate(scheduledDate);
+    final dayName = dayOverride ?? _weekDaysList[normalizedDate.weekday - 1];
     final startTimeStr = formatTimeOfDay(scheduledTime);
-    final endMinute = (scheduledTime.minute + 30) % 60;
-    final endHour = scheduledTime.hour + ((scheduledTime.minute + 30) ~/ 60);
-    final endTime = TimeOfDay(hour: endHour % 24, minute: endMinute);
+    final totalEndMinutes =
+        scheduledTime.hour * 60 + scheduledTime.minute + durationMinutes;
+    final endTime = TimeOfDay(
+      hour: (totalEndMinutes ~/ 60) % 24,
+      minute: totalEndMinutes % 60,
+    );
     final endTimeStr = formatTimeOfDay(endTime);
     final timeRangeStr = '$startTimeStr – $endTimeStr';
 
-    final sessionId = 'session_${DateTime.now().millisecondsSinceEpoch}';
+    final sessionId = existingId ??
+        'session_${DateTime.now().millisecondsSinceEpoch}_${_sessionSeq++}';
     final notificationId = sessionId.hashCode & 0x7FFFFFFF;
+
+    if (previousNotificationId != null &&
+        (!reminderEnabled || previousNotificationId != notificationId)) {
+      await NotificationService.cancelReminder(previousNotificationId);
+    }
 
     final session = StudySession(
       id: sessionId,
       title: title,
       subject: subject,
       date: dayName,
+      scheduledDate: normalizedDate,
       time: timeRangeStr,
       type: type,
-      duration: '30 min',
-      status: 'Scheduled',
+      duration: '$durationMinutes min',
+      status: status,
       reminderEnabled: reminderEnabled,
       notificationId: reminderEnabled ? notificationId : null,
     );
@@ -90,9 +121,9 @@ class AddStudySessionScreen extends StatefulWidget {
 
     if (reminderEnabled) {
       final scheduledDateTime = DateTime(
-        scheduledDate.year,
-        scheduledDate.month,
-        scheduledDate.day,
+        normalizedDate.year,
+        normalizedDate.month,
+        normalizedDate.day,
         scheduledTime.hour,
         scheduledTime.minute,
       );
@@ -102,7 +133,7 @@ class AddStudySessionScreen extends StatefulWidget {
         title: title,
         body: 'Starts at $startTimeStr for $subject',
         scheduledDateTime: scheduledDateTime,
-        dateStr: formatDisplayDate(scheduledDate),
+        dateStr: formatDisplayDate(normalizedDate),
         timeStr: startTimeStr,
       );
     }
@@ -118,28 +149,77 @@ class _AddStudySessionScreenState extends State<AddStudySessionScreen> {
   final _titleController = TextEditingController();
   String _selectedSubject = 'Calculus';
   final List<String> _subjects = ['Calculus', 'Biology', 'History', 'Physics'];
+  final List<int> _durationOptions =
+      List<int>.from(AddStudySessionScreen.durationOptions);
+  final List<String> _typeOptions =
+      List<String>.from(AddStudySessionScreen.typeOptions);
 
   late DateTime _selectedDate;
   TimeOfDay _selectedTime = const TimeOfDay(hour: 14, minute: 0); // 2:00 PM
+  int _selectedDurationMinutes = 30;
+  String _selectedType = 'Self Study';
+  bool _isDone = false;
   bool _reminderEnabled = false;
 
   final List<String> _weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+  bool get _isEditing => widget.existingSession != null;
+
+  static TimeOfDay? _parseStartTime(String timeRange) {
+    final startPart = timeRange.split(RegExp(r'[–-]')).first.trim();
+    final match =
+        RegExp(r'^(\d{1,2}):(\d{2})\s*(AM|PM)$', caseSensitive: false)
+            .firstMatch(startPart);
+    if (match == null) return null;
+    var hour = int.tryParse(match.group(1)!) ?? 14;
+    final minute = int.tryParse(match.group(2)!) ?? 0;
+    final period = match.group(3)!.toUpperCase();
+    if (period == 'PM' && hour != 12) hour += 12;
+    if (period == 'AM' && hour == 12) hour = 0;
+    return TimeOfDay(hour: hour % 24, minute: minute % 60);
+  }
 
   @override
   void initState() {
     super.initState();
     final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final today = StudySession.normalizeDate(now);
     final monday = today.subtract(Duration(days: today.weekday - 1));
-    if (widget.initialDay != null) {
-      final index = _weekDays.indexOf(widget.initialDay!);
-      if (index >= 0) {
-        _selectedDate = monday.add(Duration(days: index));
-      } else {
-        _selectedDate = today;
+
+    final existing = widget.existingSession;
+    if (existing != null) {
+      _titleController.text = existing.title;
+      if (!_subjects.contains(existing.subject)) {
+        _subjects.add(existing.subject);
       }
+      _selectedSubject = existing.subject;
+      if (existing.scheduledDate != null) {
+        _selectedDate = existing.scheduledDate!;
+      } else {
+        final idx = _weekDays.indexOf(existing.date);
+        _selectedDate = idx >= 0 ? monday.add(Duration(days: idx)) : today;
+      }
+      _selectedTime =
+          _parseStartTime(existing.time) ?? const TimeOfDay(hour: 14, minute: 0);
+      _selectedDurationMinutes = existing.durationMinutes;
+      if (!_durationOptions.contains(_selectedDurationMinutes)) {
+        _durationOptions.add(_selectedDurationMinutes);
+        _durationOptions.sort();
+      }
+      if (!_typeOptions.contains(existing.type)) {
+        _typeOptions.add(existing.type);
+      }
+      _selectedType = existing.type;
+      _isDone = existing.status.trim().toLowerCase() == 'done' ||
+          existing.status.trim().toLowerCase() == 'completed';
+      _reminderEnabled = existing.reminderEnabled;
+    } else if (widget.initialDate != null) {
+      _selectedDate = StudySession.normalizeDate(widget.initialDate!);
+    } else if (widget.initialDay != null) {
+      final index = _weekDays.indexOf(widget.initialDay!);
+      _selectedDate = index >= 0 ? monday.add(Duration(days: index)) : today;
     } else {
-      _selectedDate = monday.add(const Duration(days: 3)); // Defaults to Thursday of current week
+      _selectedDate = today;
     }
   }
 
@@ -243,19 +323,36 @@ class _AddStudySessionScreenState extends State<AddStudySessionScreen> {
     }
 
     final dayName = _getDayName(_selectedDate);
+    final status = _isEditing
+        ? (_isDone
+            ? 'Done'
+            : (widget.existingSession!.status.toLowerCase() == 'done'
+                ? 'Scheduled'
+                : widget.existingSession!.status))
+        : 'Scheduled';
+
     await AddStudySessionScreen.createAndSaveSession(
       title: title,
       subject: _selectedSubject,
       scheduledDate: _selectedDate,
       scheduledTime: _selectedTime,
       reminderEnabled: _reminderEnabled,
+      type: _selectedType,
+      durationMinutes: _selectedDurationMinutes,
+      status: status,
       dayOverride: dayName,
+      existingId: widget.existingSession?.id,
+      previousNotificationId: widget.existingSession?.notificationId,
     );
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Session scheduled for $dayName!'),
+          content: Text(
+            _isEditing
+                ? 'Session updated!'
+                : 'Session scheduled for $dayName!',
+          ),
           backgroundColor: AppColors.success,
         ),
       );
@@ -276,7 +373,7 @@ class _AddStudySessionScreenState extends State<AddStudySessionScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          'Add Study Session',
+          _isEditing ? 'Edit Study Session' : 'Add Study Session',
           style: TextStyle(
             color: context.textColor,
             fontWeight: FontWeight.bold,
@@ -472,7 +569,118 @@ class _AddStudySessionScreenState extends State<AddStudySessionScreen> {
                 ),
               ),
 
+              const SizedBox(height: 20),
+
+              // Session Type Dropdown
+              Text(
+                'Session Type',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: context.textColor,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(
+                  color: context.cardColor,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: context.borderColor),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<String>(
+                    key: const Key('session_type_dropdown'),
+                    value: _selectedType,
+                    dropdownColor: context.cardColor,
+                    icon: const Icon(
+                      Icons.arrow_drop_down,
+                      color: AppColors.textSecondary,
+                    ),
+                    isExpanded: true,
+                    items: _typeOptions.map((typeOption) {
+                      return DropdownMenuItem(
+                        value: typeOption,
+                        child: Text(
+                          typeOption,
+                          style: TextStyle(
+                            fontSize: 15,
+                            color: context.textColor,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setState(() {
+                          _selectedType = val;
+                        });
+                      }
+                    },
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              // Duration Picker
+              Text(
+                'Duration',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: context.textColor,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _durationOptions.map((minutes) {
+                  final selected = _selectedDurationMinutes == minutes;
+                  return ChoiceChip(
+                    key: Key('duration_chip_$minutes'),
+                    label: Text('$minutes min'),
+                    selected: selected,
+                    selectedColor: AppColors.accent,
+                    onSelected: (isSelected) {
+                      if (isSelected) {
+                        setState(() => _selectedDurationMinutes = minutes);
+                      }
+                    },
+                  );
+                }).toList(),
+              ),
+
               const SizedBox(height: 24),
+
+              if (_isEditing) ...[
+                Material(
+                  color: context.cardColor,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(color: context.borderColor),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: CheckboxListTile(
+                    title: Text(
+                      'Mark session completed',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: context.textColor,
+                      ),
+                    ),
+                    value: _isDone,
+                    activeColor: AppColors.success,
+                    onChanged: (val) {
+                      setState(() => _isDone = val ?? false);
+                    },
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
 
               // Reminder Toggle
               Container(
@@ -560,9 +768,9 @@ class _AddStudySessionScreenState extends State<AddStudySessionScreen> {
                       elevation: 0,
                     ),
                     onPressed: _saveSession,
-                    child: const Text(
-                      'Save Session',
-                      style: TextStyle(
+                    child: Text(
+                      _isEditing ? 'Update Session' : 'Save Session',
+                      style: const TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
                       ),

@@ -522,12 +522,19 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await PlannerService.resetToDefaults();
 
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final monday = PlannerScreen.getMondayOfCurrentWeek(today);
+    final thursday = monday.add(const Duration(days: 3));
+    final todayAbbr = PlannerScreen.weekDayNames[today.weekday - 1];
+
     // Save a custom session for Thursday
-    const thursdaySession = StudySession(
+    final thursdaySession = StudySession(
       id: 'session_thu_physics',
       title: 'Physics Mechanics Mastery',
       subject: 'Physics',
       date: 'Thu',
+      scheduledDate: thursday,
       time: '3:00 PM – 3:30 PM',
       type: 'Self Study',
       duration: '30 min',
@@ -542,26 +549,25 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // By default Wednesday is selected
+    // Planner opens on today's weekday by default
+    expect(find.text('$todayAbbr\'s Plan'), findsOneWidget);
+
+    // Switch to Wednesday -> honest empty plan (no hardcoded seeded sessions, no Thursday session)
+    await tester.tap(find.text('Wed'));
+    await tester.pumpAndSettle();
     expect(find.text('Wed\'s Plan'), findsOneWidget);
-    // Wednesday starting sessions must be present
-    expect(find.text('Calculus — Derivatives Check-in'), findsOneWidget);
-    expect(find.text('Biology — Cell Structure Flashcards'), findsOneWidget);
-    expect(find.text('Calculus Crew — Group Study Session'), findsOneWidget);
-    // Thursday session must NOT appear on Wednesday
+    expect(find.text('Calculus — Derivatives Check-in'), findsNothing);
+    expect(find.text('Biology — Cell Structure Flashcards'), findsNothing);
+    expect(find.text('Calculus Crew — Group Study Session'), findsNothing);
     expect(find.text('Physics Mechanics Mastery'), findsNothing);
 
-    // Switch to Thursday
+    // Switch to Thursday -> Thursday session MUST appear
     await tester.tap(find.text('Thu'));
     await tester.pumpAndSettle();
 
     expect(find.text('Thu\'s Plan'), findsOneWidget);
-    // Thursday session MUST appear
     expect(find.text('Physics Mechanics Mastery'), findsOneWidget);
-    // Wednesday sessions must NOT appear on Thursday
     expect(find.text('Calculus — Derivatives Check-in'), findsNothing);
-    expect(find.text('Biology — Cell Structure Flashcards'), findsNothing);
-    expect(find.text('Calculus Crew — Group Study Session'), findsNothing);
   });
 
   testWidgets('The permission dialog appears the first time a reminder is turned on, and declining leaves reminder off', (WidgetTester tester) async {
@@ -576,6 +582,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Toggle reminder ON
+    await tester.ensureVisible(find.byType(Switch));
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
 

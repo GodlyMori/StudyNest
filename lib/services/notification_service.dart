@@ -4,6 +4,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
+import 'supabase_service.dart';
 import 'platform_helper_stub.dart'
     if (dart.library.io) 'platform_helper_io.dart'
     if (dart.library.html) 'platform_helper_web.dart';
@@ -15,6 +16,16 @@ class NotificationService {
   static const String _remindersKey = 'scheduled_study_reminders';
   static const String _permissionKey = 'notification_permission_granted';
   static const String _permissionRequestedKey = 'notification_permission_requested';
+
+  static String _effectiveUserId([String? userId]) {
+    final resolved = userId ?? SupabaseService.instance.currentUser?.id;
+    return (resolved != null && resolved.trim().isNotEmpty)
+        ? resolved.trim()
+        : 'guest';
+  }
+
+  static String _remindersKeyFor([String? userId]) =>
+      '${_remindersKey}_${_effectiveUserId(userId)}';
 
   static bool _initialized = false;
 
@@ -110,18 +121,20 @@ class NotificationService {
     required DateTime scheduledDateTime,
     required String dateStr,
     required String timeStr,
+    String? userId,
   }) async {
     await initialize();
 
-    // Persist reminder info in SharedPreferences
+    final effectiveUid = _effectiveUserId(userId);
     final prefs = await SharedPreferences.getInstance();
-    final reminders = await getScheduledReminders();
+    final reminders = await getScheduledReminders(userId: effectiveUid);
 
     // Remove existing with same id if any
     reminders.removeWhere((r) => r['id'] == id);
 
     final newReminder = {
       'id': id,
+      'userId': effectiveUid,
       'title': title,
       'body': body,
       'scheduledTime': scheduledDateTime.toIso8601String(),
@@ -129,8 +142,9 @@ class NotificationService {
       'time': timeStr,
     };
     reminders.add(newReminder);
-    await prefs.setString(_remindersKey, jsonEncode(reminders));
+    await prefs.setString(_remindersKeyFor(effectiveUid), jsonEncode(reminders));
 
+    mockScheduledNotifications.removeWhere((r) => r['id'] == id);
     mockScheduledNotifications.add(newReminder);
 
     // Schedule on platform if native and not in test runner
@@ -178,11 +192,19 @@ class NotificationService {
   }
 
   /// Cancel a scheduled notification by id
-  static Future<void> cancelReminder(int id) async {
+  static Future<void> cancelReminder(int id, {String? userId}) async {
+    final effectiveUid = _effectiveUserId(userId);
     final prefs = await SharedPreferences.getInstance();
-    final reminders = await getScheduledReminders();
+    final reminders = await getScheduledReminders(userId: effectiveUid);
     reminders.removeWhere((r) => r['id'] == id);
-    await prefs.setString(_remindersKey, jsonEncode(reminders));
+    if (reminders.isEmpty) {
+      await prefs.remove(_remindersKeyFor(effectiveUid));
+    } else {
+      await prefs.setString(
+        _remindersKeyFor(effectiveUid),
+        jsonEncode(reminders),
+      );
+    }
 
     mockScheduledNotifications.removeWhere((r) => r['id'] == id);
 
@@ -195,10 +217,48 @@ class NotificationService {
     }
   }
 
-  /// Get list of all currently scheduled reminders
-  static Future<List<Map<String, dynamic>>> getScheduledReminders() async {
+  /// Cancels all scheduled reminders belonging to the current (or given) user.
+  static Future<void> cancelCurrentUserReminders({String? userId}) async {
+    final effectiveUid = _effectiveUserId(userId);
     final prefs = await SharedPreferences.getInstance();
-    final data = prefs.getString(_remindersKey);
+    final reminders = await getScheduledReminders(userId: effectiveUid);
+    for (final r in reminders) {
+      final id = r['id'];
+      if (id is int) {
+        mockScheduledNotifications.removeWhere((m) => m['id'] == id);
+        if (_isNativePlatform) {
+          try {
+            await _notificationsPlugin.cancel(id);
+          } catch (e) {
+            debugPrint('Cancel user reminder note: $e');
+          }
+        }
+      }
+    }
+    mockScheduledNotifications
+        .removeWhere((m) => m['userId'] == effectiveUid);
+    await prefs.remove(_remindersKeyFor(effectiveUid));
+  }
+
+  /// Get list of all currently scheduled reminders for the active (or specified) user
+  static Future<List<Map<String, dynamic>>> getScheduledReminders({
+    String? userId,
+  }) async {
+    final effectiveUid = _effectiveUserId(userId);
+    final prefs = await SharedPreferences.getInstance();
+    final scopedKey = _remindersKeyFor(effectiveUid);
+    var data = prefs.getString(scopedKey);
+
+    // One-time migration from legacy unscoped key for guest sessions only
+    if (data == null && effectiveUid == 'guest') {
+      final legacy = prefs.getString(_remindersKey);
+      if (legacy != null && legacy.isNotEmpty) {
+        await prefs.setString(scopedKey, legacy);
+        await prefs.remove(_remindersKey);
+        data = legacy;
+      }
+    }
+
     if (data == null || data.isEmpty) {
       return [];
     }
@@ -211,9 +271,22 @@ class NotificationService {
   }
 
   /// Clear all reminders and permissions (test helper)
-  static Future<void> clearAll() async {
+  static Future<void> clearAll({String? userId}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_remindersKey);
+    await prefs.remove(_remindersKeyFor('guest'));
+    if (userId != null) {
+      await prefs.remove(_remindersKeyFor(userId));
+    }
+    final currentUid = SupabaseService.instance.currentUser?.id;
+    if (currentUid != null) {
+      await prefs.remove(_remindersKeyFor(currentUid));
+    }
+    for (final k in prefs.getKeys().toList()) {
+      if (k.startsWith('${_remindersKey}_')) {
+        await prefs.remove(k);
+      }
+    }
     await prefs.remove(_permissionKey);
     await prefs.remove(_permissionRequestedKey);
     mockScheduledNotifications.clear();

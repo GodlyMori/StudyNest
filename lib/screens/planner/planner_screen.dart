@@ -9,6 +9,7 @@ import '../../services/mastery_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/planner_service.dart';
 import '../../widgets/empty_state_view.dart';
+import '../../widgets/notification_permission_dialog.dart';
 import '../materials/flashcard_study_screen.dart';
 import '../owl_chat/owl_chat_screen.dart';
 import 'add_study_session_screen.dart';
@@ -53,7 +54,7 @@ class PlannerScreen extends StatefulWidget {
 }
 
 class _PlannerScreenState extends State<PlannerScreen> {
-  int _selectedDayIndex = 2; // Wednesday (starting data)
+  late int _selectedDayIndex;
 
   late final List<DateTime> _weekDates;
   late final List<String> _days;
@@ -62,24 +63,30 @@ class _PlannerScreenState extends State<PlannerScreen> {
   List<StudySession> _sessions = [];
   List<TopicMastery> _dueReviews = [];
   List<Flashcard> _dueFlashcards = [];
+  int _studiedMinutesToday = 0;
+  int _dailyGoalMinutes = PlannerService.defaultDailyGoalMinutes;
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    final monday = PlannerScreen.getMondayOfCurrentWeek();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final monday = PlannerScreen.getMondayOfCurrentWeek(today);
     _weekDates = List.generate(7, (i) => monday.add(Duration(days: i)));
     _days = _weekDates.map((d) => PlannerScreen.weekDayNames[d.weekday - 1]).toList();
     _dates = _weekDates.map((d) => d.day.toString()).toList();
+    _selectedDayIndex = (today.weekday - 1).clamp(0, 6);
     _loadSessions();
   }
 
   Future<void> _loadSessions() async {
-    final dayName = _days[_selectedDayIndex];
-    final dayDate = _dates[_selectedDayIndex];
-    final sessions = await PlannerService.getSessionsForDay(dayName, dayDate);
+    final selectedDate = _weekDates[_selectedDayIndex];
+    final sessions = await PlannerService.getSessionsForDate(selectedDate);
     final due = await MasteryService.tracker.getDueTopics();
     final dueCards = await FlashcardService.getDueFlashcards();
+    final studiedToday = await PlannerService.getTodayStudiedMinutes();
+    final goalMinutes = await PlannerService.getDailyGoalMinutes();
     final filteredDue = due.where((m) {
       final expectedTitle = 'Review: ${m.topic}';
       return !sessions.any((s) => s.title == expectedTitle);
@@ -89,6 +96,8 @@ class _PlannerScreenState extends State<PlannerScreen> {
         _sessions = sessions;
         _dueReviews = filteredDue;
         _dueFlashcards = dueCards;
+        _studiedMinutesToday = studiedToday;
+        _dailyGoalMinutes = goalMinutes;
         _isLoading = false;
       });
     }
@@ -110,7 +119,14 @@ class _PlannerScreenState extends State<PlannerScreen> {
 
   Future<void> _scheduleDueReview(TopicMastery review) async {
     final selectedDate = _weekDates[_selectedDayIndex];
-    final reminderGranted = await NotificationService.isPermissionGranted();
+    final alreadyGranted = await NotificationService.isPermissionGranted();
+    final alreadyRequested = await NotificationService.hasRequestedPermission();
+    bool reminderEnabled = alreadyGranted;
+
+    if (!alreadyGranted && !alreadyRequested && mounted) {
+      reminderEnabled = await NotificationPermissionDialog.requestIfNeeded(context);
+    }
+
     final title = 'Review: ${review.topic}';
 
     await AddStudySessionScreen.createAndSaveSession(
@@ -118,7 +134,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
       subject: review.subject,
       scheduledDate: selectedDate,
       scheduledTime: const TimeOfDay(hour: 16, minute: 0),
-      reminderEnabled: reminderGranted,
+      reminderEnabled: reminderEnabled,
       type: 'Spaced Review',
       dayOverride: _days[_selectedDayIndex],
     );
@@ -127,8 +143,13 @@ class _PlannerScreenState extends State<PlannerScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Scheduled $title for ${_days[_selectedDayIndex]}!'),
-          backgroundColor: AppColors.success,
+          content: Text(
+            reminderEnabled
+                ? 'Scheduled $title for ${_days[_selectedDayIndex]}!'
+                : 'Scheduled $title — reminder off, notifications not allowed',
+          ),
+          backgroundColor:
+              reminderEnabled ? AppColors.success : AppColors.textSecondary,
         ),
       );
     }
@@ -148,11 +169,125 @@ class _PlannerScreenState extends State<PlannerScreen> {
       MaterialPageRoute(
         builder: (context) => AddStudySessionScreen(
           initialDay: _days[_selectedDayIndex],
+          initialDate: _weekDates[_selectedDayIndex],
         ),
       ),
     );
 
     if (result == true) {
+      await _loadSessions();
+    }
+  }
+
+  Future<void> _openEditSessionScreen(StudySession session) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddStudySessionScreen(
+          existingSession: session,
+        ),
+      ),
+    );
+
+    if (result == true) {
+      await _loadSessions();
+    }
+  }
+
+  Future<void> _confirmDeleteSession(StudySession session) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete Session'),
+        content: const Text('Delete this session?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              minimumSize: Size.zero,
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+    await PlannerService.deleteSession(session.id);
+    await _loadSessions();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Deleted "${session.title}"'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
+  Future<void> _showEditDailyGoalDialog() async {
+    var selectedGoal = _dailyGoalMinutes;
+    final options = [15, 30, 45, 60, 90];
+    if (!options.contains(selectedGoal)) {
+      options.add(selectedGoal);
+      options.sort();
+    }
+
+    final saved = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Daily Study Goal'),
+          content: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: options.map((mins) {
+              return ChoiceChip(
+                label: Text('$mins min'),
+                selected: selectedGoal == mins,
+                selectedColor: AppColors.accent,
+                onSelected: (sel) {
+                  if (sel) setDialogState(() => selectedGoal = mins);
+                },
+              );
+            }).toList(),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                minimumSize: Size.zero,
+                backgroundColor: AppColors.accent,
+                foregroundColor: AppColors.textDark,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: () => Navigator.pop(dialogContext, selectedGoal),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (saved != null) {
+      await PlannerService.setDailyGoalMinutes(saved);
       await _loadSessions();
     }
   }
@@ -295,41 +430,48 @@ class _PlannerScreenState extends State<PlannerScreen> {
 
               const SizedBox(height: 24),
 
-              // Target / Goal Progress Card
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceDark,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
-                          Text(
-                            'Daily Goal: 45 min studied',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
+              // Target / Goal Progress Card (real minutes studied today vs editable daily goal)
+              InkWell(
+                key: const Key('planner_daily_goal_card'),
+                borderRadius: BorderRadius.circular(18),
+                onTap: _showEditDailyGoalDialog,
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceDark,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Daily Goal: $_dailyGoalMinutes min studied',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
                             ),
-                          ),
-                          SizedBox(height: 4),
-                          Text(
-                            '30 min completed so far • 15 min left',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textLightMuted,
+                            const SizedBox(height: 4),
+                            Text(
+                              _dailyGoalMinutes - _studiedMinutesToday > 0
+                                  ? '$_studiedMinutesToday min completed today • ${_dailyGoalMinutes - _studiedMinutesToday} min left'
+                                  : '$_studiedMinutesToday min completed today • Goal reached!',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textLightMuted,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    const Icon(Icons.alarm_on, color: AppColors.accent, size: 28),
-                  ],
+                      const Icon(Icons.alarm_on, color: AppColors.accent, size: 28),
+                    ],
+                  ),
                 ),
               ),
 
@@ -546,81 +688,104 @@ class _PlannerScreenState extends State<PlannerScreen> {
                 ..._sessions.map((session) {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 12.0),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: context.cardColor,
+                    child: Material(
+                      color: context.cardColor,
+                      borderRadius: BorderRadius.circular(16),
+                      child: InkWell(
+                        key: Key('session_card_${session.id}'),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: context.borderColor),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        onTap: () => _openEditSessionScreen(session),
+                        onLongPress: () => _confirmDeleteSession(session),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: context.borderColor),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                session.time,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.accentDark,
-                                ),
-                              ),
                               Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  if (session.reminderEnabled)
-                                    const Padding(
-                                      padding: EdgeInsets.only(right: 6.0),
-                                      child: Icon(
-                                        Icons.alarm_on,
-                                        size: 14,
-                                        color: AppColors.accent,
+                                  Text(
+                                    session.time,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.accentDark,
+                                    ),
+                                  ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (session.reminderEnabled)
+                                        const Padding(
+                                          padding: EdgeInsets.only(right: 6.0),
+                                          child: Icon(
+                                            Icons.alarm_on,
+                                            size: 14,
+                                            color: AppColors.accent,
+                                          ),
+                                        ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: context.surfaceMutedColor,
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          session.status,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: context.textSecondaryColor,
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: context.surfaceMutedColor,
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      session.status,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: context.textSecondaryColor,
+                                      IconButton(
+                                        key: Key('delete_session_${session.id}'),
+                                        tooltip: 'Delete session',
+                                        constraints: const BoxConstraints(),
+                                        padding: const EdgeInsets.only(left: 8),
+                                        icon: const Icon(
+                                          Icons.delete_outline,
+                                          size: 18,
+                                          color: AppColors.error,
+                                        ),
+                                        onPressed: () =>
+                                            _confirmDeleteSession(session),
                                       ),
-                                    ),
+                                    ],
                                   ),
                                 ],
                               ),
+                              const SizedBox(height: 8),
+                              Text(
+                                session.title,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: context.textColor,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                session.title.contains(session.subject)
+                                    ? '${session.type} • ${session.duration}'
+                                    : '${session.subject} • ${session.type} • ${session.duration}',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            session.title,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: context.textColor,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            session.title.contains(session.subject)
-                                ? '${session.type} • ${session.duration}'
-                                : '${session.subject} • ${session.type} • ${session.duration}',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   );

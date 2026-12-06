@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'notification_service.dart';
 
 class SupabaseService {
   SupabaseService._();
@@ -242,6 +243,9 @@ class SupabaseService {
 
   /// Sign out current user.
   Future<void> signOut() async {
+    try {
+      await NotificationService.cancelCurrentUserReminders();
+    } catch (_) {}
     if (signOutHandler != null) {
       await signOutHandler!();
       return;

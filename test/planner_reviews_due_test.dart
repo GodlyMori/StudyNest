@@ -43,16 +43,22 @@ void main() {
       expect(find.text('Reviews due'), findsOneWidget);
       expect(find.text('Calculus — Derivatives'), findsOneWidget);
 
-      // One tap on the suggestion adds it to the Planner
+      // One tap on the suggestion opens notification permission prompt (never requested yet)
       await tester.tap(find.text('Calculus — Derivatives'));
       await tester.pumpAndSettle();
 
-      // Session is created for the selected day (Wed, 6) and shown in the plan
+      if (find.text('Allow Notifications?').evaluate().isNotEmpty) {
+        await tester.tap(find.widgetWithText(ElevatedButton, 'Allow'));
+        await tester.pumpAndSettle();
+      }
+
+      // Session is created for today's selected date and shown in the plan
       expect(find.text('Review: Derivatives'), findsOneWidget);
 
-      final wedSessions = await PlannerService.getSessionsForDay('Wed', '6');
+      final today = DateTime.now();
+      final todaySessions = await PlannerService.getSessionsForDate(today);
       expect(
-        wedSessions.any((s) => s.title == 'Review: Derivatives' && s.subject == 'Calculus'),
+        todaySessions.any((s) => s.title == 'Review: Derivatives' && s.subject == 'Calculus'),
         isTrue,
       );
 
