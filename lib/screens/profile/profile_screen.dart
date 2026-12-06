@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants/app_colors.dart';
+import '../../data/quiz_questions.dart';
 import '../../ml/question_attempt.dart';
 import '../../ml/topic_progress_analytics.dart';
 import '../../services/attempt_sync_service.dart';
@@ -725,10 +726,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
             label: 'Retake $title quiz',
             child: GestureDetector(
               onTap: () {
+                final normalized = title.trim().toLowerCase();
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => QuizScreen(subject: title),
+                    builder: (context) {
+                      if (normalized == 'diagnostic') {
+                        return const QuizScreen(isDiagnostic: true);
+                      }
+                      final parsed = QuizQuestionBank.parseSubjectAndTopic(title);
+                      return QuizScreen(
+                        subject: parsed.subject,
+                        topic: parsed.topic,
+                      );
+                    },
                   ),
                 ).then((_) => _loadProfileAndScores());
               },

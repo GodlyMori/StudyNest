@@ -1,14 +1,66 @@
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_assets.dart';
+import '../../data/quiz_questions.dart';
+import '../../ml/bkt_mastery.dart';
+import '../../services/mastery_service.dart';
 import 'custom_quiz_screen.dart';
 import 'quiz_screen.dart';
 
-class TopicsQuizzesScreen extends StatelessWidget {
+class TopicsQuizzesScreen extends StatefulWidget {
   const TopicsQuizzesScreen({super.key});
 
   @override
+  State<TopicsQuizzesScreen> createState() => _TopicsQuizzesScreenState();
+}
+
+class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
+  Map<String, TopicMastery> _masteries = {};
+  bool _isLoadingMasteries = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMasteries();
+  }
+
+  Future<void> _loadMasteries() async {
+    try {
+      final map = await MasteryService.loadOrRebuildMasteries();
+      if (!mounted) return;
+      setState(() {
+        _masteries = map;
+        _isLoadingMasteries = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingMasteries = false;
+      });
+    }
+  }
+
+  String _masteryLabelFor(String subject, String topic) {
+    if (_isLoadingMasteries) return '—';
+    final key = TopicMastery.topicKey(subject, topic);
+    final entry = _masteries[key];
+    if (entry == null) return '—';
+    return '${(entry.mastery.clamp(0.0, 1.0) * 100).round()}%';
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final mathTopics = QuizQuestionBank.getTopicsForBankSubject('Calculus')
+        .where((t) => t.questionCount > 0)
+        .toList();
+    final scienceTopics = [
+      ...QuizQuestionBank.getTopicsForBankSubject('Biology'),
+      ...QuizQuestionBank.getTopicsForBankSubject('Physics'),
+    ].where((t) => t.questionCount > 0).toList();
+    final historyTopics = QuizQuestionBank.getTopicsForBankSubject('History')
+        .where((t) => t.questionCount > 0)
+        .toList();
+
     return Scaffold(
       backgroundColor: context.scaffoldBackgroundColor,
       body: SafeArea(
@@ -33,7 +85,7 @@ class TopicsQuizzesScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Pick a subject to start a quiz.',
+                        'Pick a topic from the bank to start a quiz.',
                         style: TextStyle(
                           fontSize: 14,
                           color: context.textSecondaryColor,
@@ -46,7 +98,8 @@ class TopicsQuizzesScreen extends StatelessWidget {
                     width: 44,
                     height: 44,
                     excludeFromSemantics: true,
-                    errorBuilder: (context, error, stackTrace) => const SizedBox(),
+                    errorBuilder: (context, error, stackTrace) =>
+                        const SizedBox(),
                   ),
                 ],
               ),
@@ -62,9 +115,10 @@ class TopicsQuizzesScreen extends StatelessWidget {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => const QuizScreen(isDiagnostic: true),
+                        builder: (context) =>
+                            const QuizScreen(isDiagnostic: true),
                       ),
-                    );
+                    ).then((_) => _loadMasteries());
                   },
                   child: Container(
                     width: double.infinity,
@@ -73,22 +127,14 @@ class TopicsQuizzesScreen extends StatelessWidget {
                       color: AppColors.backgroundDark,
                       borderRadius: BorderRadius.circular(18),
                     ),
-                    child: Row(
+                    child: const Row(
                       children: [
-                        Container(
-                          width: 46,
-                          height: 46,
-                          decoration: BoxDecoration(
-                            color: AppColors.accent,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(Icons.psychology, color: AppColors.textDark, size: 28),
-                        ),
-                        const SizedBox(width: 14),
+                        _DiagnosticIconBox(),
+                        SizedBox(width: 14),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
-                            children: const [
+                            children: [
                               Text(
                                 'Diagnostic Quiz',
                                 style: TextStyle(
@@ -108,7 +154,11 @@ class TopicsQuizzesScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-                        const Icon(Icons.arrow_forward_ios, color: Colors.white70, size: 16),
+                        Icon(
+                          Icons.arrow_forward_ios,
+                          color: Colors.white70,
+                          size: 16,
+                        ),
                       ],
                     ),
                   ),
@@ -117,7 +167,7 @@ class TopicsQuizzesScreen extends StatelessWidget {
 
               const SizedBox(height: 12),
 
-              // Custom Quiz Entry Card (Task 5.2)
+              // Custom Quiz Entry Card
               Semantics(
                 button: true,
                 label: 'Create Custom Quiz',
@@ -129,7 +179,7 @@ class TopicsQuizzesScreen extends StatelessWidget {
                       MaterialPageRoute(
                         builder: (context) => const CustomQuizScreen(),
                       ),
-                    );
+                    ).then((_) => _loadMasteries());
                   },
                   child: Container(
                     width: double.infinity,
@@ -148,7 +198,13 @@ class TopicsQuizzesScreen extends StatelessWidget {
                             color: context.surfaceMutedColor,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Icon(Icons.tune, color: context.isDark ? AppColors.accent : AppColors.primary, size: 26),
+                          child: Icon(
+                            Icons.tune,
+                            color: context.isDark
+                                ? AppColors.accent
+                                : AppColors.primary,
+                            size: 26,
+                          ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -174,7 +230,11 @@ class TopicsQuizzesScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-                        Icon(Icons.arrow_forward_ios, color: context.textSecondaryColor, size: 16),
+                        Icon(
+                          Icons.arrow_forward_ios,
+                          color: context.textSecondaryColor,
+                          size: 16,
+                        ),
                       ],
                     ),
                   ),
@@ -183,47 +243,38 @@ class TopicsQuizzesScreen extends StatelessWidget {
 
               const SizedBox(height: 24),
 
-              // Subjects List
-              _buildSubjectCategory(
-                context,
-                title: 'Mathematics',
-                icon: Icons.calculate_outlined,
-                color: const Color(0xFFF59E0B),
-                quizzes: [
-                  {'name': 'Calculus — Derivatives', 'questions': '10 Qs', 'difficulty': 'Medium', 'mastery': '82%'},
-                  {'name': 'Calculus — Integrals', 'questions': '12 Qs', 'difficulty': 'Hard', 'mastery': '58%'},
-                  {'name': 'Linear Algebra — Matrices', 'questions': '8 Qs', 'difficulty': 'Easy', 'mastery': '90%'},
-                ],
-              ),
+              if (mathTopics.isNotEmpty) ...[
+                _buildSubjectCategory(
+                  context,
+                  title: 'Mathematics',
+                  icon: Icons.calculate_outlined,
+                  color: const Color(0xFFF59E0B),
+                  topics: mathTopics,
+                ),
+                const SizedBox(height: 20),
+              ],
 
-              const SizedBox(height: 20),
+              if (scienceTopics.isNotEmpty) ...[
+                _buildSubjectCategory(
+                  context,
+                  title: 'Sciences',
+                  icon: Icons.science_outlined,
+                  color: const Color(0xFF10B981),
+                  topics: scienceTopics,
+                ),
+                const SizedBox(height: 20),
+              ],
 
-              _buildSubjectCategory(
-                context,
-                title: 'Sciences',
-                icon: Icons.science_outlined,
-                color: const Color(0xFF10B981),
-                quizzes: [
-                  {'name': 'Biology — Cell Structure', 'questions': '10 Qs', 'difficulty': 'Easy', 'mastery': '64%'},
-                  {'name': 'Chemistry — Periodic Table', 'questions': '15 Qs', 'difficulty': 'Medium', 'mastery': '72%'},
-                  {'name': 'Physics — Newton’s Laws', 'questions': '8 Qs', 'difficulty': 'Hard', 'mastery': '45%'},
-                ],
-              ),
-
-              const SizedBox(height: 20),
-
-              _buildSubjectCategory(
-                context,
-                title: 'Humanities & History',
-                icon: Icons.history_edu_outlined,
-                color: const Color(0xFF6366F1),
-                quizzes: [
-                  {'name': 'World War II Timeline', 'questions': '10 Qs', 'difficulty': 'Easy', 'mastery': '85%'},
-                  {'name': 'Ancient Civilizations', 'questions': '12 Qs', 'difficulty': 'Medium', 'mastery': '70%'},
-                ],
-              ),
-
-              const SizedBox(height: 24),
+              if (historyTopics.isNotEmpty) ...[
+                _buildSubjectCategory(
+                  context,
+                  title: 'Humanities & History',
+                  icon: Icons.history_edu_outlined,
+                  color: const Color(0xFF6366F1),
+                  topics: historyTopics,
+                ),
+                const SizedBox(height: 24),
+              ],
             ],
           ),
         ),
@@ -236,7 +287,7 @@ class TopicsQuizzesScreen extends StatelessWidget {
     required String title,
     required IconData icon,
     required Color color,
-    required List<Map<String, String>> quizzes,
+    required List<({String subject, String topic, int questionCount, String difficultyLabel})> topics,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,27 +307,37 @@ class TopicsQuizzesScreen extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        ...quizzes.map((quiz) {
+        ...topics.map((entry) {
+          final displayName = '${entry.subject} — ${entry.topic}';
+          final qWord = entry.questionCount == 1 ? 'Q' : 'Qs';
+          final masteryText = _masteryLabelFor(entry.subject, entry.topic);
           return Padding(
             padding: const EdgeInsets.only(bottom: 10.0),
             child: Semantics(
               button: true,
-              label: 'Start ${quiz['name']!} quiz',
+              label: 'Start $displayName quiz',
               child: Material(
                 color: context.cardColor,
                 borderRadius: BorderRadius.circular(16),
                 child: InkWell(
+                  key: Key('topic_quiz_row_${entry.subject}_${entry.topic}'),
                   borderRadius: BorderRadius.circular(16),
                   onTap: () {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => QuizScreen(subject: quiz['name']!),
+                        builder: (context) => QuizScreen(
+                          subject: entry.subject,
+                          topic: entry.topic,
+                        ),
                       ),
-                    );
+                    ).then((_) => _loadMasteries());
                   },
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: context.borderColor),
@@ -288,7 +349,7 @@ class TopicsQuizzesScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                quiz['name']!,
+                                displayName,
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
@@ -297,7 +358,7 @@ class TopicsQuizzesScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '${quiz['questions']} • ${quiz['difficulty']} • Mastery: ${quiz['mastery']}',
+                                '${entry.questionCount} $qWord • ${entry.difficultyLabel} • Mastery: $masteryText',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: context.textSecondaryColor,
@@ -307,11 +368,16 @@ class TopicsQuizzesScreen extends StatelessWidget {
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.accentLight,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.accent.withOpacity(0.3)),
+                            border: Border.all(
+                              color: AppColors.accent.withOpacity(0.3),
+                            ),
                           ),
                           child: const Text(
                             'Start',
@@ -331,6 +397,27 @@ class TopicsQuizzesScreen extends StatelessWidget {
           );
         }),
       ],
+    );
+  }
+}
+
+class _DiagnosticIconBox extends StatelessWidget {
+  const _DiagnosticIconBox();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 46,
+      height: 46,
+      decoration: BoxDecoration(
+        color: AppColors.accent,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: const Icon(
+        Icons.psychology,
+        color: AppColors.textDark,
+        size: 28,
+      ),
     );
   }
 }

@@ -273,8 +273,12 @@ class _CustomQuizScreenState extends State<CustomQuizScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       onSelected: (selected) {
                         setState(() {
-                          _isAllTopicsSelected = false;
-                          if (selected) {
+                          if (_isAllTopicsSelected) {
+                            _isAllTopicsSelected = false;
+                            _selectedTopics
+                              ..clear()
+                              ..add(topic);
+                          } else if (selected) {
                             _selectedTopics.add(topic);
                             if (_selectedTopics.length == availableTopics.length) {
                               _isAllTopicsSelected = true;
@@ -427,6 +431,10 @@ class _CustomQuizScreenState extends State<CustomQuizScreen> {
                               MaterialPageRoute(
                                 builder: (context) => QuizScreen(
                                   subject: _selectedSubject,
+                                  topic: (!_isAllTopicsSelected &&
+                                          _selectedTopics.length == 1)
+                                      ? _selectedTopics.first
+                                      : null,
                                   isAdaptive: true,
                                   customPool: matchingQuestions,
                                   targetQuestionCount: effectiveCount,

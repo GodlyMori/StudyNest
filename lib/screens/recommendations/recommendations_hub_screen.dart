@@ -278,7 +278,10 @@ class _RecommendationsHubScreenState extends State<RecommendationsHubScreen> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => QuizScreen(subject: item.subject),
+                  builder: (context) => QuizScreen(
+                    subject: item.subject,
+                    topic: item.topic,
+                  ),
                 ),
               ).then((_) => _loadRecommendations());
             },

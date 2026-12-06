@@ -1529,19 +1529,28 @@ class QuizQuestionBank {
     return _difficultyLookup[questionId];
   }
 
-  static List<QuizQuestion> getQuestionsForSubject(String subject) {
-    final normalized = subject.trim().toLowerCase();
-    if (normalized.contains('diagnostic')) {
-      // Diagnostic pool gathers questions across all 4 subjects
-      return [
+  static const List<String> availableSubjects = [
+    'Calculus',
+    'Biology',
+    'History',
+    'Physics',
+  ];
+
+  static List<QuizQuestion> get allQuestions => [
         ...calculusQuestions,
         ...biologyQuestions,
         ...historyQuestions,
         ...physicsQuestions,
       ];
+
+  static List<QuizQuestion> getQuestionsForSubject(String subject) {
+    final normalized = subject.trim().toLowerCase();
+    if (normalized.isEmpty) return const [];
+    if (normalized.contains('diagnostic')) {
+      // Diagnostic pool gathers questions across all 4 subjects
+      return allQuestions;
     } else if (normalized.contains('calculus') ||
-        normalized.contains('math') ||
-        normalized.contains('algebra')) {
+        normalized.contains('math')) {
       return calculusQuestions;
     } else if (normalized.contains('bio')) {
       return biologyQuestions;
@@ -1551,12 +1560,99 @@ class QuizQuestionBank {
       return historyQuestions;
     } else if (normalized.contains('phys') ||
         normalized.contains('newton') ||
-        normalized.contains('force') ||
-        normalized.contains('chem')) {
+        normalized.contains('force')) {
       return physicsQuestions;
     }
-    // Default fallback to Calculus
-    return calculusQuestions;
+    return const [];
+  }
+
+  /// Returns all questions matching [subject] and [topic] (case-insensitive).
+  static List<QuizQuestion> getQuestionsForTopic({
+    required String subject,
+    required String topic,
+  }) {
+    final targetTopic = topic.trim().toLowerCase();
+    if (targetTopic.isEmpty) {
+      return getQuestionsForSubject(subject);
+    }
+    final subjectPool = allQuestions
+        .where((q) => q.subject.toLowerCase() == subject.trim().toLowerCase())
+        .toList();
+    final basePool =
+        subjectPool.isNotEmpty ? subjectPool : getQuestionsForSubject(subject);
+    return basePool
+        .where((q) => q.topic.trim().toLowerCase() == targetTopic)
+        .toList();
+  }
+
+  /// Parses display titles like `'Calculus — Derivatives'` or `'Derivatives'`
+  /// into their canonical `(subject, topic)` pair when known in the bank.
+  static ({String subject, String? topic}) parseSubjectAndTopic(String label) {
+    final trimmed = label.trim();
+    if (trimmed.isEmpty) {
+      return (subject: '', topic: null);
+    }
+    for (final separator in [' — ', ' - ']) {
+      final idx = trimmed.indexOf(separator);
+      if (idx > 0) {
+        final rawSubject = trimmed.substring(0, idx).trim();
+        final rawTopic = trimmed.substring(idx + separator.length).trim();
+        if (rawTopic.isNotEmpty) {
+          return (subject: rawSubject, topic: rawTopic);
+        }
+        return (subject: rawSubject, topic: null);
+      }
+    }
+    final lower = trimmed.toLowerCase();
+    for (final q in allQuestions) {
+      if (q.topic.trim().toLowerCase() == lower) {
+        return (subject: q.subject, topic: q.topic);
+      }
+    }
+    return (subject: trimmed, topic: null);
+  }
+
+  /// Derives non-empty topic summaries for a canonical bank subject.
+  static List<({String subject, String topic, int questionCount, String difficultyLabel})>
+      getTopicsForBankSubject(String subject) {
+    final questions = allQuestions
+        .where((q) => q.subject.toLowerCase() == subject.trim().toLowerCase())
+        .toList();
+    if (questions.isEmpty) return const [];
+
+    final grouped = <String, List<QuizQuestion>>{};
+    for (final q in questions) {
+      grouped.putIfAbsent(q.topic, () => []).add(q);
+    }
+
+    final summaries = grouped.entries
+        .where((entry) => entry.value.isNotEmpty)
+        .map((entry) {
+      final list = entry.value;
+      final avgDifficulty =
+          list.fold<int>(0, (sum, q) => sum + q.difficulty) / list.length;
+      final String difficultyLabel;
+      if (avgDifficulty <= 1.4) {
+        difficultyLabel = 'Easy';
+      } else if (avgDifficulty <= 2.3) {
+        difficultyLabel = 'Medium';
+      } else {
+        difficultyLabel = 'Hard';
+      }
+      return (
+        subject: list.first.subject,
+        topic: entry.key,
+        questionCount: list.length,
+        difficultyLabel: difficultyLabel,
+      );
+    }).toList();
+
+    summaries.sort((a, b) {
+      final countCmp = b.questionCount.compareTo(a.questionCount);
+      if (countCmp != 0) return countCmp;
+      return a.topic.compareTo(b.topic);
+    });
+    return summaries;
   }
 
   /// Builds an 8-question diagnostic pool (2 per subject, difficulty 1 & 2, distinct topics, mixed order).

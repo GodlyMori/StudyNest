@@ -1,29 +1,149 @@
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
+import '../../data/quiz_questions.dart';
 import '../../models/question_review_item.dart';
+import 'quiz_screen.dart';
 
 /// Question-Level Review Screen (Task 5.1).
 ///
-/// Lists every question from a completed quiz:
-/// - Missed questions are visually highlighted in an alert card and shown first.
-/// - Correctly answered questions are shown below with clean confirmation styling.
-/// - Every question displays:
-///   1. Question text
-///   2. The student's answer
-///   3. The correct answer
-///   4. The educational explanation
+/// Lists every question from a completed quiz with metadata (hint used, time taken),
+/// an honest empty state when there are 0 items, and a Retake action.
 class QuizReviewScreen extends StatelessWidget {
   final String subject;
+  final String? topic;
+  final bool isDiagnostic;
   final List<QuestionReviewItem> reviewItems;
 
   const QuizReviewScreen({
     super.key,
     required this.subject,
+    this.topic,
+    this.isDiagnostic = false,
     required this.reviewItems,
   });
 
+  String _formatTime(int timeTakenMs) {
+    final safeMs = timeTakenMs < 0 ? 0 : timeTakenMs;
+    return '${(safeMs / 1000).toStringAsFixed(1)}s';
+  }
+
+  void _retakeQuiz(BuildContext context) {
+    if (isDiagnostic || subject.trim().toLowerCase() == 'diagnostic') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const QuizScreen(isDiagnostic: true),
+        ),
+      );
+      return;
+    }
+
+    final parsed = QuizQuestionBank.parseSubjectAndTopic(subject);
+    String? resolvedTopic = topic?.trim();
+    if (resolvedTopic == null || resolvedTopic.isEmpty) {
+      resolvedTopic = parsed.topic;
+    }
+    if ((resolvedTopic == null || resolvedTopic.isEmpty) &&
+        reviewItems.isNotEmpty) {
+      final topics = reviewItems.map((i) => i.question.topic).toSet();
+      if (topics.length == 1) {
+        resolvedTopic = topics.first;
+      }
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => QuizScreen(
+          subject: parsed.subject.isNotEmpty ? parsed.subject : subject,
+          topic: resolvedTopic,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (reviewItems.isEmpty) {
+      return Scaffold(
+        backgroundColor: context.scaffoldBackgroundColor,
+        appBar: AppBar(
+          leading: Semantics(
+            button: true,
+            label: 'Back',
+            child: IconButton(
+              tooltip: 'Back',
+              icon: Icon(Icons.arrow_back, color: context.textColor),
+              onPressed: () => Navigator.pop(context),
+            ),
+          ),
+          title: Text(
+            '$subject Review',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: context.textColor,
+            ),
+          ),
+        ),
+        body: Center(
+          key: const Key('quiz_review_empty_state'),
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.rate_review_outlined,
+                  size: 48,
+                  color: AppColors.textSecondary,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'No questions to review yet',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: context.textColor,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Answer questions in a quiz to review explanations, timing, and hints here.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  key: const Key('quiz_review_retake_button'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.accent,
+                    foregroundColor: AppColors.textDark,
+                    minimumSize: Size.zero,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  onPressed: () => _retakeQuiz(context),
+                  child: const Text(
+                    'Retake Quiz',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     // Sort missed questions first, followed by correctly answered questions
     final sortedItems = List<QuestionReviewItem>.from(reviewItems)
       ..sort((a, b) {
@@ -130,6 +250,32 @@ class QuizReviewScreen extends StatelessWidget {
                 );
               }),
 
+              const SizedBox(height: 8),
+
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton(
+                  key: const Key('quiz_review_retake_button'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.accent,
+                    foregroundColor: AppColors.textDark,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  onPressed: () => _retakeQuiz(context),
+                  child: const Text(
+                    'Retake Quiz',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+
               const SizedBox(height: 24),
             ],
           ),
@@ -172,6 +318,8 @@ class QuizReviewScreen extends StatelessWidget {
         : AppColors.error.withOpacity(0.5);
     final statusColor = isCorrect ? AppColors.success : AppColors.error;
     final statusText = isCorrect ? 'Correct' : 'Missed';
+    final formattedTime = _formatTime(item.timeTakenMs);
+    final hintLabel = item.hintUsed ? 'Hint used' : 'No hint';
 
     return Container(
       width: double.infinity,
@@ -230,6 +378,60 @@ class QuizReviewScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 8),
+
+          // Metadata row: Time taken & Hint usage
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.timer_outlined,
+                    size: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'Time: $formattedTime',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    item.hintUsed
+                        ? Icons.lightbulb_outline
+                        : Icons.lightbulb_outlined,
+                    size: 13,
+                    color: item.hintUsed
+                        ? AppColors.accentDark
+                        : AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    hintLabel,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: item.hintUsed
+                          ? AppColors.accentDark
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

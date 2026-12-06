@@ -12,6 +12,7 @@ import 'quiz_screen.dart';
 
 class QuizResultsScreen extends StatefulWidget {
   final String subject;
+  final String? topic;
   final int score;
   final String grade;
   final List<String> strongTopics;
@@ -24,10 +25,11 @@ class QuizResultsScreen extends StatefulWidget {
   const QuizResultsScreen({
     super.key,
     required this.subject,
+    this.topic,
     required this.score,
     required this.grade,
-    this.strongTopics = const ['Algebra', 'Functions'],
-    this.focusTopics = const ['Derivatives', 'Limits'],
+    this.strongTopics = const [],
+    this.focusTopics = const [],
     this.reviewItems,
     this.isDiagnostic = false,
     this.subjectMasteries,
@@ -40,6 +42,7 @@ class QuizResultsScreen extends StatefulWidget {
 
 class _QuizResultsScreenState extends State<QuizResultsScreen> {
   List<RecommendationItem> _recommendations = [];
+  bool _isLoadingRecommendations = true;
   Map<String, int> _subjectMasteries = {};
 
   @override
@@ -72,12 +75,43 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
       setState(() {
         _recommendations = list;
         _subjectMasteries = subjectMasteries;
+        _isLoadingRecommendations = false;
       });
     }
   }
 
+  int _parseMinutes(String timeEstimate) {
+    final match = RegExp(r'\d+').firstMatch(timeEstimate);
+    if (match == null) return 5;
+    return int.tryParse(match.group(0)!) ?? 5;
+  }
+
+  String _planSummaryText() {
+    if (_isLoadingRecommendations) {
+      return 'Loading your review plan…';
+    }
+    if (_recommendations.isEmpty) {
+      return 'No topics to review right now.';
+    }
+    final count = _recommendations.length;
+    final totalMinutes = _recommendations.fold<int>(
+      0,
+      (sum, item) => sum + _parseMinutes(item.timeEstimate),
+    );
+    final topicWord = count == 1 ? 'topic' : 'topics';
+    final minWord = totalMinutes == 1 ? 'minute' : 'minutes';
+    return '$count $topicWord, $totalMinutes $minWord total.';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final focusSet = widget.focusTopics.toSet();
+    final exclusiveStrong = widget.strongTopics
+        .where((t) => !focusSet.contains(t))
+        .toSet()
+        .toList();
+    final exclusiveFocus = focusSet.toList();
+
     return Scaffold(
       backgroundColor: context.scaffoldBackgroundColor,
       appBar: AppBar(
@@ -213,9 +247,9 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
 
               const SizedBox(height: 24),
 
-              // Strengths & Focus (Ranked dynamically)
+              // Strengths & Focus (Mutually exclusive)
               Text(
-                'Strengths • ${widget.strongTopics.isNotEmpty ? widget.strongTopics.join(', ') : widget.subject}',
+                'Strengths • ${exclusiveStrong.isNotEmpty ? exclusiveStrong.join(', ') : 'None yet'}',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
@@ -224,7 +258,7 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Focus • ${widget.focusTopics.isNotEmpty ? widget.focusTopics.join(', ') : "General Review"}',
+                'Focus • ${exclusiveFocus.isNotEmpty ? exclusiveFocus.join(', ') : 'None yet'}',
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
@@ -298,6 +332,8 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                           MaterialPageRoute(
                             builder: (context) => QuizReviewScreen(
                               subject: widget.subject,
+                              topic: widget.topic,
+                              isDiagnostic: widget.isDiagnostic,
                               reviewItems: widget.reviewItems ?? [],
                             ),
                           ),
@@ -383,9 +419,9 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    const Text(
-                      '3 topics, 24 minutes total.',
-                      style: TextStyle(
+                    Text(
+                      _planSummaryText(),
+                      style: const TextStyle(
                         fontSize: 13,
                         color: AppColors.textLightMuted,
                       ),
@@ -462,7 +498,14 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
               ),
               const SizedBox(height: 12),
 
-              if (_recommendations.isNotEmpty)
+              if (_isLoadingRecommendations)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20.0),
+                  child: Center(
+                    child: CircularProgressIndicator(color: AppColors.accent),
+                  ),
+                )
+              else if (_recommendations.isNotEmpty)
                 ..._recommendations.take(3).map((item) {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10.0),
@@ -475,28 +518,28 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                           ? AppColors.error
                           : AppColors.success,
                       subject: item.subject,
+                      topic: item.topic,
                     ),
                   );
                 })
-              else ...[
-                _buildRecommendationItem(
-                  context,
-                  title: 'Calculus — Derivatives',
-                  subtitle: 'High priority • 8 min',
-                  actionLabel: 'Retake',
-                  actionColor: AppColors.success,
-                  subject: 'Calculus',
+              else
+                Container(
+                  key: const Key('results_recommendations_empty'),
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: context.cardColor,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: context.borderColor),
+                  ),
+                  child: const Text(
+                    'No recommendations yet. Complete a quiz to get personalized review topics.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 10),
-                _buildRecommendationItem(
-                  context,
-                  title: 'Physics — Forces',
-                  subtitle: 'Medium • 6 min',
-                  actionLabel: 'Retake',
-                  actionColor: AppColors.warning,
-                  subject: 'Physics',
-                ),
-              ],
 
               const SizedBox(height: 24),
             ],
@@ -513,6 +556,7 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
     required String actionLabel,
     required Color actionColor,
     required String subject,
+    String? topic,
   }) {
     return Container(
       width: double.infinity,
@@ -556,7 +600,10 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => QuizScreen(subject: subject),
+                    builder: (context) => QuizScreen(
+                      subject: subject,
+                      topic: topic,
+                    ),
                   ),
                 ).then((_) => _loadRecommendations());
               },

@@ -21,6 +21,13 @@ import 'quiz_results_screen.dart';
 class QuizScreen extends StatefulWidget {
   final String subject;
 
+  /// Optional topic within [subject] to narrow the quiz pool (Items 1 & 6).
+  final String? topic;
+
+  /// Optional seeded [Random] for diagnostic pool shuffling in tests (Item 3).
+  @visibleForTesting
+  final Random? diagnosticRandom;
+
   /// Whether questions are adaptively selected based on student BKT mastery
   /// and item difficulty.
   final bool isAdaptive;
@@ -43,6 +50,8 @@ class QuizScreen extends StatefulWidget {
   const QuizScreen({
     super.key,
     this.subject = 'Calculus',
+    this.topic,
+    this.diagnosticRandom,
     this.isAdaptive = true,
     this.customPool,
     this.targetQuestionCount,
@@ -59,6 +68,62 @@ class QuizScreen extends StatefulWidget {
     return 'Grade F';
   }
 
+  /// Builds a non-spoiling first-step clue from question metadata without
+  /// revealing [QuizQuestion.explanation] or the correct option.
+  static String buildHintForQuestion(QuizQuestion question) {
+    final lowerTopic = question.topic.toLowerCase();
+    final lowerSubj = question.subject.toLowerCase();
+
+    final String strategy;
+    if (lowerTopic.contains('derivative')) {
+      strategy =
+          'Recall the power, product, quotient, or chain rule for rates of change and apply it step by step.';
+    } else if (lowerTopic.contains('integral')) {
+      strategy =
+          'Think of antidifferentiation in reverse, and check whether substitution or the constant "+ C" applies.';
+    } else if (lowerTopic.contains('limit')) {
+      strategy =
+          'Test direct substitution first; for indeterminate forms like 0/0, factor, simplify, or apply standard trigonometric limits.';
+    } else if (lowerTopic.contains('cell')) {
+      strategy =
+          'Match each organelle or membrane structure to its core cellular function (energy, synthesis, or transport).';
+    } else if (lowerTopic.contains('genetics')) {
+      strategy =
+          'Trace base-pairing, dominant vs. recessive inheritance, or genetic ratio rules carefully.';
+    } else if (lowerTopic.contains('photosynthesis') ||
+        lowerTopic.contains('respiration')) {
+      strategy =
+          'Track the key inputs, outputs, and where in the cell this metabolic stage takes place.';
+    } else if (lowerTopic.contains('mechanic') ||
+        lowerTopic.contains('energy') ||
+        lowerTopic.contains('fluid')) {
+      strategy =
+          'Identify the governing physical law (F = ma, conservation of energy, or pressure) and verify units.';
+    } else if (lowerTopic.contains('electro') ||
+        lowerTopic.contains('optic') ||
+        lowerTopic.contains('thermo')) {
+      strategy =
+          'Focus on the physical relationship connecting the given quantities and watch sign/unit conventions.';
+    } else if (lowerSubj == 'history') {
+      strategy =
+          'Anchor this question to its historical period, key figures, and cause-and-effect timeline.';
+    } else {
+      strategy =
+          'Focus on the core principles of ${question.topic} and eliminate choices that contradict the premise.';
+    }
+
+    final wrongIndices = <int>[
+      for (var i = 0; i < question.options.length; i++)
+        if (i != question.correctOptionIndex) i,
+    ];
+    if (wrongIndices.isEmpty) {
+      return strategy;
+    }
+    final eliminated =
+        question.options[wrongIndices[question.id.hashCode.abs() % wrongIndices.length]];
+    return '$strategy\n\nClue: You can rule out "$eliminated".';
+  }
+
   @override
   State<QuizScreen> createState() => _QuizScreenState();
 }
@@ -69,8 +134,6 @@ class _QuizScreenState extends State<QuizScreen> {
   int? _selectedOptionIndex;
   bool _isAnswered = false;
   int _correctCount = 0;
-  final Set<String> _strongTopics = {};
-  final Set<String> _focusTopics = {};
   final List<QuestionReviewItem> _reviewItems = [];
 
   // Adaptive question selection state
@@ -95,6 +158,15 @@ class _QuizScreenState extends State<QuizScreen> {
   Map<String, TopicMastery> _preQuizMasteries = {};
   final Map<String, TopicMastery> _sessionMasteries = {};
 
+  String get _displaySubject {
+    if (widget.isDiagnostic) return 'Diagnostic';
+    final topic = widget.topic?.trim();
+    if (topic != null && topic.isNotEmpty) {
+      return '${widget.subject} — $topic';
+    }
+    return widget.subject;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -102,7 +174,10 @@ class _QuizScreenState extends State<QuizScreen> {
       _preQuizMasteries = Map<String, TopicMastery>.from(widget.initialMasteries!);
     }
     if (widget.isDiagnostic) {
-      _pool = widget.customPool ?? QuizQuestionBank.buildDiagnosticPool();
+      _pool = widget.customPool ??
+          QuizQuestionBank.buildDiagnosticPool(
+            random: widget.diagnosticRandom ?? Random(),
+          );
       _targetTotalQuestions = min(
         widget.targetQuestionCount ?? 8,
         _pool.length,
@@ -113,9 +188,21 @@ class _QuizScreenState extends State<QuizScreen> {
         widget.targetQuestionCount ?? 10,
         _pool.length,
       );
+    } else if (widget.topic != null && widget.topic!.trim().isNotEmpty) {
+      _pool = QuizQuestionBank.getQuestionsForTopic(
+        subject: widget.subject,
+        topic: widget.topic!,
+      );
+      _targetTotalQuestions = min(
+        widget.targetQuestionCount ?? 10,
+        _pool.length,
+      );
     } else {
       _pool = QuizQuestionBank.getQuestionsForSubject(widget.subject);
-      _targetTotalQuestions = min(10, _pool.length);
+      _targetTotalQuestions = min(
+        widget.targetQuestionCount ?? 10,
+        _pool.length,
+      );
     }
 
     // Scale timer allowance derived from default per-question rate (272s / 10q)
@@ -126,7 +213,6 @@ class _QuizScreenState extends State<QuizScreen> {
 
     if (_pool.isEmpty) {
       _questions = [];
-      _startTimer();
       return;
     }
 
@@ -214,9 +300,6 @@ class _QuizScreenState extends State<QuizScreen> {
       _isAnswered = true;
       if (isCorrect) {
         _correctCount++;
-        _strongTopics.add(question.topic);
-      } else {
-        _focusTopics.add(question.topic);
       }
     });
 
@@ -285,6 +368,10 @@ class _QuizScreenState extends State<QuizScreen> {
   void _showOwlHintDialog() {
     _hintUsedForCurrentQuestion = true;
     final question = _questions[_currentQuestionIndex];
+    final difficultyLabel = question.difficulty == 1
+        ? 'Easy'
+        : (question.difficulty == 2 ? 'Medium' : 'Hard');
+    final hintText = QuizScreen.buildHintForQuestion(question);
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -307,7 +394,7 @@ class _QuizScreenState extends State<QuizScreen> {
           ],
         ),
         content: Text(
-          'Topic: ${question.topic}\n\n${question.explanation}',
+          'Topic: ${question.topic} • $difficultyLabel\n\n$hintText',
           style: TextStyle(fontSize: 14, height: 1.4, color: context.textColor),
         ),
         actions: [
@@ -378,7 +465,19 @@ class _QuizScreenState extends State<QuizScreen> {
     final score = total > 0 ? ((_correctCount / total) * 100).round() : 0;
     final grade = QuizScreen.calculateGrade(score);
 
-    final displaySubject = widget.isDiagnostic ? 'Diagnostic' : widget.subject;
+    final displaySubject = _displaySubject;
+
+    // Partition topics mutually exclusively into Strengths vs Focus by majority correct
+    final strongTopics = <String>[];
+    final focusTopics = <String>[];
+    for (final entry in _topicSessionStats.entries) {
+      final stats = entry.value;
+      if (stats.total > 0 && stats.correct * 2 > stats.total) {
+        strongTopics.add(entry.key);
+      } else {
+        focusTopics.add(entry.key);
+      }
+    }
 
     // Combine pre-quiz masteries with local session updates to form the fresh mastery map
     final freshMasteries = Map<String, TopicMastery>.from(_preQuizMasteries)
@@ -421,11 +520,12 @@ class _QuizScreenState extends State<QuizScreen> {
       context,
       MaterialPageRoute(
         builder: (context) => QuizResultsScreen(
-          subject: displaySubject,
+          subject: widget.isDiagnostic ? 'Diagnostic' : widget.subject,
+          topic: widget.topic,
           score: score,
           grade: grade,
-          strongTopics: _strongTopics.toList(),
-          focusTopics: _focusTopics.toList(),
+          strongTopics: strongTopics,
+          focusTopics: focusTopics,
           reviewItems: _reviewItems,
           isDiagnostic: widget.isDiagnostic,
           subjectMasteries: subjectMasteries,
@@ -506,8 +606,25 @@ class _QuizScreenState extends State<QuizScreen> {
   @override
   Widget build(BuildContext context) {
     if (_questions.isEmpty) {
-      return const Scaffold(
-        body: Center(child: Text('No questions available.')),
+      return Scaffold(
+        backgroundColor: context.scaffoldBackgroundColor,
+        appBar: AppBar(
+          leading: IconButton(
+            key: const Key('empty_pool_back_button'),
+            tooltip: 'Back',
+            icon: Icon(Icons.arrow_back, color: context.textColor),
+            onPressed: () => Navigator.pop(context),
+          ),
+          title: Text(
+            '$_displaySubject Quiz',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: context.textColor,
+            ),
+          ),
+        ),
+        body: const Center(child: Text('No questions available.')),
       );
     }
 
@@ -539,7 +656,7 @@ class _QuizScreenState extends State<QuizScreen> {
                           const Icon(Icons.arrow_back, size: 16, color: AppColors.textSecondary),
                           const SizedBox(width: 4),
                           Text(
-                            widget.subject,
+                            _displaySubject,
                             style: const TextStyle(
                               fontSize: 14,
                               color: AppColors.textSecondary,
@@ -580,7 +697,7 @@ class _QuizScreenState extends State<QuizScreen> {
 
               // Title
               Text(
-                '${widget.subject} Quiz',
+                '$_displaySubject Quiz',
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
