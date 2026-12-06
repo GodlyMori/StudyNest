@@ -293,8 +293,7 @@ class FlashcardService {
     await prefs.setString(key, raw);
   }
 
-  /// Resets local flashcard storage (for testing).
-  @visibleForTesting
+  /// Resets local flashcard storage (used for account deletion cleanup and testing).
   static Future<void> clearAll({String? userId}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_storageKey(userId));

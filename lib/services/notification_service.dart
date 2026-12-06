@@ -16,6 +16,8 @@ class NotificationService {
   static const String _remindersKey = 'scheduled_study_reminders';
   static const String _permissionKey = 'notification_permission_granted';
   static const String _permissionRequestedKey = 'notification_permission_requested';
+  static const String pushNotificationsPrefKey = 'settings_push_notifications';
+  static const String studyRemindersPrefKey = 'settings_study_reminders';
 
   static String _effectiveUserId([String? userId]) {
     final resolved = userId ?? SupabaseService.instance.currentUser?.id;
@@ -113,7 +115,41 @@ class NotificationService {
     }
   }
 
-  /// Schedule a notification for a study session
+  /// Whether push notifications are enabled in Settings (defaults to true).
+  static Future<bool> isPushNotificationsEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(pushNotificationsPrefKey) ?? true;
+  }
+
+  /// Whether study reminders are enabled in Settings (defaults to true).
+  static Future<bool> isStudyRemindersEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(studyRemindersPrefKey) ?? true;
+  }
+
+  /// Updates the Push Notifications preference and cancels pending reminders
+  /// for the active user when turned off.
+  static Future<void> setPushNotificationsEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(pushNotificationsPrefKey, enabled);
+    if (!enabled) {
+      await cancelCurrentUserReminders();
+    }
+  }
+
+  /// Updates the Study Reminders preference and cancels pending reminders
+  /// for the active user when turned off.
+  static Future<void> setStudyRemindersEnabled(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(studyRemindersPrefKey, enabled);
+    if (!enabled) {
+      await cancelCurrentUserReminders();
+    }
+  }
+
+  /// Schedule a notification for a study session.
+  /// Respects [isPushNotificationsEnabled] and (for study reminders)
+  /// [isStudyRemindersEnabled]; skips scheduling when disabled.
   static Future<void> scheduleSessionReminder({
     required int id,
     required String title,
@@ -122,7 +158,14 @@ class NotificationService {
     required String dateStr,
     required String timeStr,
     String? userId,
+    bool isStudyReminder = true,
   }) async {
+    if (!await isPushNotificationsEnabled()) {
+      return;
+    }
+    if (isStudyReminder && !await isStudyRemindersEnabled()) {
+      return;
+    }
     await initialize();
 
     final effectiveUid = _effectiveUserId(userId);

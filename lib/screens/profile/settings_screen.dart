@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants/app_colors.dart';
 import '../../main.dart';
+import '../../services/notification_service.dart';
 import '../../services/streak_service.dart';
 import '../../services/supabase_service.dart';
 import '../auth/welcome_screen.dart';
@@ -18,19 +20,20 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  static const String _keyPushNotifications = 'settings_push_notifications';
-  static const String _keyStudyReminders = 'settings_study_reminders';
-  static const String _keySoundEffects = 'settings_sound_effects';
+  static const String _keyPushNotifications =
+      NotificationService.pushNotificationsPrefKey;
+  static const String _keyStudyReminders =
+      NotificationService.studyRemindersPrefKey;
   static const String _keyHiddenFromSearch = 'settings_hidden_from_search';
   static const String _keyDarkMode = 'settings_dark_mode';
 
   bool _pushNotifications = true;
   bool _studyReminders = true;
-  bool _soundEffects = true;
   bool _hiddenFromSearch = false;
   bool _darkMode = false;
   bool _isSavingHidden = false;
   int _dailyGoal = 1;
+  String? _appVersion;
 
   @override
   void initState() {
@@ -57,34 +60,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
     }
 
+    String? resolvedVersion;
+    try {
+      final info = await PackageInfo.fromPlatform();
+      final v = info.version.trim();
+      if (v.isNotEmpty) {
+        resolvedVersion = v;
+      }
+    } catch (_) {}
+
     if (mounted) {
       setState(() {
         _pushNotifications = prefs.getBool(_keyPushNotifications) ?? true;
         _studyReminders = prefs.getBool(_keyStudyReminders) ?? true;
-        _soundEffects = prefs.getBool(_keySoundEffects) ?? true;
         _darkMode = prefs.getBool(_keyDarkMode) ?? false;
         _dailyGoal = goal;
         _hiddenFromSearch = hiddenFromSearch;
+        _appVersion = resolvedVersion;
       });
     }
   }
 
   Future<void> _setPushNotifications(bool val) async {
     setState(() => _pushNotifications = val);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyPushNotifications, val);
+    await NotificationService.setPushNotificationsEnabled(val);
   }
 
   Future<void> _setStudyReminders(bool val) async {
     setState(() => _studyReminders = val);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyStudyReminders, val);
-  }
-
-  Future<void> _setSoundEffects(bool val) async {
-    setState(() => _soundEffects = val);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keySoundEffects, val);
+    await NotificationService.setStudyRemindersEnabled(val);
   }
 
   Future<void> _setDarkMode(bool val) async {
@@ -176,7 +180,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.backgroundLight,
+      backgroundColor: context.scaffoldBackgroundColor,
       appBar: AppBar(
         leading: Semantics(
           button: true,
@@ -220,14 +224,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               subtitle: 'Daily check-in alerts from Owl',
               value: _studyReminders,
               onChanged: _setStudyReminders,
-            ),
-            const SizedBox(height: 4),
-
-            _buildSwitchTile(
-              title: 'Sound & Mascot Effects',
-              subtitle: 'Audio cues during assessments',
-              value: _soundEffects,
-              onChanged: _setSoundEffects,
             ),
             const SizedBox(height: 4),
 
@@ -369,10 +365,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
             Center(
               child: Text(
-                'StudyNest v1.0.0 • Made with Flutter',
+                _appVersion != null
+                    ? 'StudyNest v$_appVersion • Made with Flutter'
+                    : 'StudyNest • Made with Flutter',
+                key: const Key('settings_version_footer'),
                 style: TextStyle(
                   fontSize: 12,
-                  color: AppColors.textSecondary.withOpacity(0.8),
+                  color: context.textSecondaryColor.withOpacity(0.8),
                 ),
               ),
             ),

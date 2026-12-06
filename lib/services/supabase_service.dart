@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'notification_service.dart';
 
@@ -203,6 +204,15 @@ class SupabaseService {
           await client.from('quiz_scores').delete().eq('user_id', userId);
         } catch (_) {}
         try {
+          await client.from('question_attempts').delete().eq('user_id', userId);
+        } catch (_) {}
+        try {
+          await client.from('topic_mastery').delete().eq('user_id', userId);
+        } catch (_) {}
+        try {
+          await client.from('flashcards').delete().eq('user_id', userId);
+        } catch (_) {}
+        try {
           await client.from('group_members').delete().eq('user_id', userId);
         } catch (_) {}
         try {
@@ -253,6 +263,51 @@ class SupabaseService {
     if (_initialized && currentUser != null && (_mockClient != null || _hasSupabaseInstance)) {
       await client.auth.signOut();
     }
+  }
+
+  /// Public initials extractor shared by Profile, Home, and Edit Profile.
+  static String extractInitials(String name) => _extractInitials(name);
+
+  /// Resolves the active user's display name and avatar initials from the
+  /// authoritative profile source (Supabase `profiles` for signed-in users,
+  /// `SharedPreferences` / neutral guest fallback for guests).
+  Future<({String displayName, String initials})> resolveActiveUserDisplay() async {
+    final user = currentUser;
+    Map<String, dynamic>? profile;
+    if (user != null && _initialized) {
+      try {
+        profile = await getProfile(user.id);
+      } catch (_) {}
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    final localName = prefs.getString('user_display_name')?.trim();
+
+    if (user != null) {
+      final remoteName = (profile?['display_name'] as String?)?.trim();
+      final metaName = (user.userMetadata?['display_name'] as String?)?.trim();
+      final emailName = user.email?.split('@').first.trim();
+      final resolvedName = (remoteName != null && remoteName.isNotEmpty)
+          ? remoteName
+          : (localName != null && localName.isNotEmpty)
+              ? localName
+              : (metaName != null && metaName.isNotEmpty)
+                  ? metaName
+                  : (emailName != null && emailName.isNotEmpty)
+                      ? emailName
+                      : 'Student';
+      final remoteInitials = (profile?['avatar_initials'] as String?)?.trim();
+      final resolvedInitials =
+          (remoteInitials != null && remoteInitials.isNotEmpty)
+              ? remoteInitials
+              : _extractInitials(resolvedName);
+      return (displayName: resolvedName, initials: resolvedInitials);
+    }
+
+    if (localName != null && localName.isNotEmpty) {
+      return (displayName: localName, initials: _extractInitials(localName));
+    }
+    return (displayName: 'Guest Student', initials: 'G');
   }
 
   static String _extractInitials(String name) {

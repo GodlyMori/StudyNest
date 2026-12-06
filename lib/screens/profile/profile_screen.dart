@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants/app_colors.dart';
 import '../../data/quiz_questions.dart';
 import '../../ml/question_attempt.dart';
 import '../../ml/topic_progress_analytics.dart';
 import '../../services/attempt_sync_service.dart';
+import '../../services/mastery_service.dart';
 import '../../services/network_service.dart';
 import '../../services/streak_service.dart';
 import '../../services/xp_service.dart';
@@ -18,28 +18,21 @@ import '../quiz/quiz_screen.dart';
 import '../quiz/topics_quizzes_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  final int refreshTrigger;
+
+  const ProfileScreen({super.key, this.refreshTrigger = 0});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  Map<String, dynamic>? _profile;
+  String _displayName = 'Guest Student';
+  String _avatarInitials = 'G';
   List<Map<String, dynamic>> _quizScores = [];
   List<TopicProgressData> _topicProgressList = [];
   StreakData? _streakData;
   int _totalXp = 0;
-
-  static const List<({String subject, String topic})> _coreTopics = [
-    (subject: 'Calculus', topic: 'Derivatives'),
-    (subject: 'Calculus', topic: 'Limits'),
-    (subject: 'Calculus', topic: 'Integrals'),
-    (subject: 'Biology', topic: 'Cell Structure'),
-    (subject: 'Biology', topic: 'Genetics'),
-    (subject: 'History', topic: 'World War II'),
-    (subject: 'Physics', topic: 'Newton’s Laws'),
-  ];
 
   @override
   void initState() {
@@ -47,28 +40,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _loadProfileAndScores();
   }
 
+  @override
+  void didUpdateWidget(ProfileScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshTrigger != oldWidget.refreshTrigger) {
+      _loadProfileAndScores();
+    }
+  }
+
   Future<void> _loadProfileAndScores() async {
     final user = SupabaseService.instance.currentUser;
-    Map<String, dynamic>? profile;
-    if (user != null && SupabaseService.instance.isInitialized) {
-      try {
-        profile = await SupabaseService.instance.getProfile(user.id);
-      } catch (_) {}
-    }
-
-    final prefs = await SharedPreferences.getInstance();
-    final localName = prefs.getString('user_display_name');
-    if (localName != null && localName.isNotEmpty) {
-      final parts = localName.trim().split(RegExp(r'\s+'));
-      final initials = parts.length == 1
-          ? parts[0].substring(0, parts[0].length >= 2 ? 2 : 1).toUpperCase()
-          : '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-      profile = {
-        ...?profile,
-        'display_name': localName,
-        'avatar_initials': initials,
-      };
-    }
+    final userDisplay =
+        await SupabaseService.instance.resolveActiveUserDisplay();
 
     final scores = await GuestScoreService.getScoresForUser(userId: user?.id);
 
@@ -90,20 +73,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
       } catch (_) {}
     }
 
-    // Build the list of topics: include topics with real attempts first,
-    // followed by core topics so zero-attempt topics display honest empty states.
+    final masteries = await MasteryService.loadOrRebuildMasteries();
+
+    // Build topics strictly from real user attempts / persisted mastery data.
     final seen = <String>{};
     final combinedTopics = <({String subject, String topic})>[];
     for (final a in attempts) {
-      final key = '${a.subject.trim()}::${a.topic.trim()}';
+      final subj = a.subject.trim();
+      final topic = a.topic.trim();
+      if (subj.isEmpty || topic.isEmpty) continue;
+      final key = '$subj::$topic';
       if (seen.add(key)) {
-        combinedTopics.add((subject: a.subject.trim(), topic: a.topic.trim()));
+        combinedTopics.add((subject: subj, topic: topic));
       }
     }
-    for (final core in _coreTopics) {
-      final key = '${core.subject}::${core.topic}';
+    for (final m in masteries.values) {
+      final subj = m.subject.trim();
+      final topic = m.topic.trim();
+      if (subj.isEmpty || topic.isEmpty) continue;
+      final key = '$subj::$topic';
       if (seen.add(key)) {
-        combinedTopics.add(core);
+        combinedTopics.add((subject: subj, topic: topic));
       }
     }
 
@@ -134,7 +124,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     if (mounted) {
       setState(() {
-        _profile = profile;
+        _displayName = userDisplay.displayName;
+        _avatarInitials = userDisplay.initials;
         _quizScores = scores;
         _topicProgressList = progressList;
         _streakData = streakData;
@@ -183,8 +174,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final user = SupabaseService.instance.currentUser;
     final isGuest = user == null;
-    final displayName = _profile?['display_name'] ?? (isGuest ? 'Guest Student' : 'Alvin Legarbes');
-    final initials = _profile?['avatar_initials'] ?? (isGuest ? 'G' : 'AL');
+    final displayName = _displayName;
+    final initials = _avatarInitials;
     final level = XpService.levelFor(_totalXp);
 
     return Scaffold(
@@ -313,10 +304,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 14),
 
-              ..._topicProgressList.map((progress) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12.0),
-                    child: _buildTopicProgressCard(context, progress),
-                  )),
+              if (_topicProgressList.isNotEmpty)
+                ..._topicProgressList.map((progress) => Padding(
+                      padding: const EdgeInsets.only(bottom: 12.0),
+                      child: _buildTopicProgressCard(context, progress),
+                    ))
+              else
+                EmptyStateView(
+                  icon: Icons.analytics_outlined,
+                  title: 'No topic mastery yet',
+                  message: 'Complete a quiz to see your mastery progress by topic.',
+                  actionLabel: 'Take a Quiz',
+                  onAction: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const TopicsQuizzesScreen()),
+                    ).then((_) => _loadProfileAndScores());
+                  },
+                ),
 
               const SizedBox(height: 28),
 
@@ -332,14 +337,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 14),
 
               if (_quizScores.isNotEmpty)
-                ..._quizScores.reversed.map((s) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12.0),
-                      child: _buildQuizHistoryItem(
-                        context,
-                        title: s['subject'] ?? 'Calculus',
-                        subtitle: 'Recent • ${s['score']}% • ${s['grade'] ?? 'Grade B'}',
-                      ),
-                    ))
+                ..._quizScores.reversed.map((s) {
+                  final rawSubject = (s['subject'] as String?)?.trim();
+                  final title =
+                      (rawSubject != null && rawSubject.isNotEmpty)
+                          ? rawSubject
+                          : 'Quiz';
+                  final rawScore = s['score'];
+                  final rawGrade = (s['grade'] as String?)?.trim();
+                  final parts = <String>[
+                    'Recent',
+                    if (rawScore != null) '$rawScore%',
+                    if (rawGrade != null && rawGrade.isNotEmpty) rawGrade,
+                  ];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12.0),
+                    child: _buildQuizHistoryItem(
+                      context,
+                      title: title,
+                      subtitle: parts.join(' • '),
+                    ),
+                  );
+                })
               else
                 EmptyStateView(
                   icon: Icons.quiz_outlined,
@@ -590,7 +609,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           onTap: () {
             Navigator.push(
               context,
-              MaterialPageRoute(builder: (context) => const TopicsQuizzesScreen()),
+              MaterialPageRoute(
+                builder: (context) => TopicsQuizzesScreen(
+                  initialTopic: data.topic,
+                  initialSubject: data.subject,
+                ),
+              ),
             ).then((_) => _loadProfileAndScores());
           },
           child: Padding(

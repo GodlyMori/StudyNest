@@ -1009,10 +1009,14 @@ void main() {
     expect(find.text('Delete Your Account?'), findsOneWidget);
     expect(find.textContaining('Profile info'), findsOneWidget);
 
-    // Tap Permanently Delete Account
+    // Tap Permanently Delete Account -> opens confirmation dialog -> tap Delete Forever
     final deleteBtn = find.widgetWithText(ElevatedButton, 'Permanently Delete Account');
     expect(deleteBtn, findsOneWidget);
     await tester.tap(deleteBtn);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Confirm Permanent Deletion'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Delete Forever'));
     await tester.pumpAndSettle();
 
     // Verify local data is cleared
@@ -1077,7 +1081,7 @@ void main() {
     NetworkService.mockIsOnline = null;
   });
 
-  testWidgets('Settings screen rows navigate properly and Sound & Mascot Effects toggle works', (WidgetTester tester) async {
+  testWidgets('Settings screen rows navigate properly and notification toggles persist', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
       const MaterialApp(
@@ -1086,21 +1090,21 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Toggles exist and are enabled
-    expect(find.text('Sound & Mascot Effects'), findsOneWidget);
+    // Toggles exist (Sound & Mascot Effects was removed for honesty)
+    expect(find.text('Sound & Mascot Effects'), findsNothing);
     expect(find.text('Push Notifications'), findsOneWidget);
     expect(find.text('Study Reminders'), findsOneWidget);
 
-    // Tap Sound & Mascot Effects switch
-    final soundSwitch = find.byType(Switch).at(2);
-    expect(tester.widget<Switch>(soundSwitch).value, true);
-    await tester.tap(soundSwitch);
+    // Toggle Study Reminders switch off
+    final studySwitch = find.byType(Switch).at(1);
+    expect(tester.widget<Switch>(studySwitch).value, true);
+    await tester.tap(studySwitch);
     await tester.pumpAndSettle();
-    expect(tester.widget<Switch>(soundSwitch).value, false);
+    expect(tester.widget<Switch>(studySwitch).value, false);
 
     // Verify toggle persisted to SharedPreferences
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool('settings_sound_effects'), false);
+    expect(prefs.getBool('settings_study_reminders'), false);
 
     // Also toggle Push Notifications off
     final pushSwitch = find.byType(Switch).at(0);
@@ -1118,7 +1122,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.widget<Switch>(find.byType(Switch).at(0)).value, false);
-    expect(tester.widget<Switch>(find.byType(Switch).at(2)).value, false);
+    expect(tester.widget<Switch>(find.byType(Switch).at(1)).value, false);
 
     // Turn Push Notifications back on
     await tester.tap(find.byType(Switch).at(0));

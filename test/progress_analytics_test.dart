@@ -85,8 +85,18 @@ void main() {
       expect(integralsProgress.currentMastery, equals(0.0));
     });
 
-    testWidgets('ProfileScreen displays trend lines for attempted topics and honest empty state for unattempted topics',
+    testWidgets('ProfileScreen displays trend lines for attempted topics and honest empty state with zero attempts',
         (tester) async {
+      // Fresh user with zero attempts sees honest empty state (no hardcoded _coreTopics)
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: ProfileScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No topic mastery yet'), findsOneWidget);
+      expect(find.byKey(const Key('topic_card_Limits')), findsNothing);
+
       // Seed guest attempts for 'Derivatives'
       await AttemptSyncService.logger.logAttempt(
         questionId: 'calc_1',
@@ -106,8 +116,9 @@ void main() {
       );
 
       await tester.pumpWidget(
-        const MaterialApp(
-          home: ProfileScreen(),
+        MaterialApp(
+          key: UniqueKey(),
+          home: const ProfileScreen(),
         ),
       );
       await tester.pumpAndSettle();
@@ -115,17 +126,24 @@ void main() {
       // Heading
       expect(find.text('Topic mastery'), findsOneWidget);
 
-      // Derivatives should show mastery % and trend line
+      // Derivatives shows mastery % and trend line; unattempted fake topics stay absent
       expect(find.byKey(const Key('topic_card_Derivatives')), findsOneWidget);
       expect(find.byKey(const Key('topic_trend_Derivatives')), findsOneWidget);
-      expect(find.byType(TopicTrendLine), findsWidgets);
-
-      // Unattempted topic (e.g. Limits or Integrals) must show 'No attempts yet'
-      expect(find.text('No attempts yet'), findsWidgets);
+      expect(find.byType(TopicTrendLine), findsOneWidget);
+      expect(find.byKey(const Key('topic_card_Limits')), findsNothing);
     });
 
-    testWidgets('Tapping a topic card navigates to TopicsQuizzesScreen',
+    testWidgets('Tapping a topic card navigates to TopicsQuizzesScreen focused on that topic',
         (tester) async {
+      await AttemptSyncService.logger.logAttempt(
+        questionId: 'calc_1',
+        subject: 'Calculus',
+        topic: 'Derivatives',
+        correct: true,
+        timeTakenMs: 3000,
+        hintUsed: false,
+      );
+
       await tester.pumpWidget(
         const MaterialApp(
           home: ProfileScreen(),
@@ -139,9 +157,10 @@ void main() {
       await tester.tap(derivativesCard);
       await tester.pumpAndSettle();
 
-      // Verified navigation to TopicsQuizzesScreen
+      // Verified navigation to TopicsQuizzesScreen focused on Derivatives
       expect(find.byType(TopicsQuizzesScreen), findsOneWidget);
       expect(find.text('Quizzes & Topics'), findsOneWidget);
+      expect(find.text('Showing topic: Derivatives'), findsOneWidget);
     });
   });
 }

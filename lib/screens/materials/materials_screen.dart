@@ -11,10 +11,14 @@ import 'material_detail_screen.dart';
 
 class MaterialsScreen extends StatefulWidget {
   final List<RecommendationItem>? recommendations;
+  final String? initialTopic;
+  final String? initialSubject;
 
   const MaterialsScreen({
     super.key,
     this.recommendations,
+    this.initialTopic,
+    this.initialSubject,
   });
 
   /// Exposed for unit testing recommendation material matching.
@@ -54,13 +58,49 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
   @override
   void initState() {
     super.initState();
-    _recommendedMaterials = _computeRecommendedMaterials(
-      _materials,
-      widget.recommendations,
-    );
-    _isFocusedOnRecommendations = widget.recommendations != null &&
-        widget.recommendations!.isNotEmpty;
+    final hasRecommendations =
+        widget.recommendations != null && widget.recommendations!.isNotEmpty;
+    final hasInitialTopic =
+        widget.initialTopic != null && widget.initialTopic!.trim().isNotEmpty;
+
+    if (hasRecommendations) {
+      _recommendedMaterials = _computeRecommendedMaterials(
+        _materials,
+        widget.recommendations,
+      );
+    } else if (hasInitialTopic) {
+      _recommendedMaterials = _computeTopicMaterials(
+        _materials,
+        topic: widget.initialTopic!.trim(),
+        subject: widget.initialSubject,
+      );
+    } else {
+      _recommendedMaterials = List<StudyMaterial>.from(_materials);
+    }
+    _isFocusedOnRecommendations = hasRecommendations || hasInitialTopic;
     _loadDownloadedStatus();
+  }
+
+  static List<StudyMaterial> _computeTopicMaterials(
+    List<StudyMaterial> allMaterials, {
+    required String topic,
+    String? subject,
+  }) {
+    final pool = (subject != null && subject.trim().isNotEmpty)
+        ? allMaterials
+            .where((m) =>
+                m.category.toLowerCase() ==
+                categoryForSubject(subject).toLowerCase())
+            .toList()
+        : List<StudyMaterial>.from(allMaterials);
+
+    final titleMatches = pool.where((m) => _matchesTopicTitle(m, topic)).toList();
+    if (titleMatches.isNotEmpty) return titleMatches;
+
+    final topicMatches = pool.where((m) => _matchesTopic(m, topic)).toList();
+    if (topicMatches.isNotEmpty) return topicMatches;
+
+    return pool.isNotEmpty ? pool : List<StudyMaterial>.from(allMaterials);
   }
 
   /// Maps a recommendation subject to the corresponding Materials category.
@@ -310,7 +350,12 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Showing materials for your weakest topics',
+                  widget.initialTopic != null &&
+                          widget.initialTopic!.trim().isNotEmpty &&
+                          (widget.recommendations == null ||
+                              widget.recommendations!.isEmpty)
+                      ? 'Showing materials for ${widget.initialTopic!.trim()}'
+                      : 'Showing materials for your weakest topics',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,

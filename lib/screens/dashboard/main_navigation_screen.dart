@@ -20,6 +20,8 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen>
     with WidgetsBindingObserver {
   late int _currentIndex;
+  int _homeRefreshTrigger = 0;
+  int _profileRefreshTrigger = 0;
 
   @override
   void initState() {
@@ -45,16 +47,24 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
   void _onTabSelected(int index) {
     setState(() {
       _currentIndex = index;
+      if (index == 0) {
+        _homeRefreshTrigger++;
+      } else if (index == 3) {
+        _profileRefreshTrigger++;
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final List<Widget> screens = [
-      HomeScreen(onNavigateTab: _onTabSelected),
+      HomeScreen(
+        onNavigateTab: _onTabSelected,
+        refreshTrigger: _homeRefreshTrigger,
+      ),
       const TopicsQuizzesScreen(),
       const StudyGroupsScreen(),
-      const ProfileScreen(),
+      ProfileScreen(refreshTrigger: _profileRefreshTrigger),
     ];
 
     return Scaffold(

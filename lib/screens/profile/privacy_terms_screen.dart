@@ -83,7 +83,7 @@ class PrivacyTermsScreen extends StatelessWidget {
                 title: 'Storage & Syncing',
                 icon: Icons.cloud_outlined,
                 content:
-                    '• Profile & Quiz Scores: Stored in Supabase Postgres database protected by Row Level Security (RLS) policies. Only authenticated members can view profiles and participate in groups.\n\n'
+                    '• Profile & Quiz Data: Stored in Supabase Postgres with Row Level Security (RLS). Any signed-in user can view profile details; enabling "Hide me from search" removes your profile from Find Users search results only. Quiz attempts and topic mastery rows are accessible only to your account.\n\n'
                     '• Offline Downloads & Cache: Stored strictly on your local device using secure local storage. Saved offline materials work without wifi.\n\n'
                     '• Study Planner & Reminders: Scheduled sessions and local device notifications are managed entirely on your device with no remote analytics tracking.',
               ),

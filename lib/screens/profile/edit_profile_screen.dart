@@ -6,12 +6,12 @@ import '../../services/supabase_service.dart';
 /// Edit Profile screen matching Figma frame 40.
 class EditProfileScreen extends StatefulWidget {
   final String initialDisplayName;
-  final List<String> initialSubjects;
+  final List<String>? initialSubjects;
 
   const EditProfileScreen({
     super.key,
     this.initialDisplayName = '',
-    this.initialSubjects = const ['Calculus', 'Biology'],
+    this.initialSubjects,
   });
 
   @override
@@ -22,6 +22,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _nameController;
   late final Set<String> _selectedSubjects;
   bool _isLoading = false;
+  bool _isFetchingProfile = false;
+  String? _loadError;
   String? _errorMessage;
 
   static const List<String> _availableSubjects = [
@@ -31,19 +33,74 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     'Physics',
   ];
 
+  bool get _isSignedIn =>
+      SupabaseService.instance.currentUser != null &&
+      SupabaseService.instance.isInitialized;
+
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: widget.initialDisplayName);
-    _selectedSubjects = Set.from(
-      widget.initialSubjects.isNotEmpty
-          ? widget.initialSubjects
-          : ['Calculus', 'Biology'],
-    );
+    if (_isSignedIn) {
+      _nameController = TextEditingController();
+      _selectedSubjects = <String>{};
+      _isFetchingProfile = true;
+    } else {
+      _nameController = TextEditingController(text: widget.initialDisplayName);
+      final defaults = widget.initialSubjects;
+      _selectedSubjects = Set.from(
+        defaults != null && defaults.isNotEmpty
+            ? defaults
+            : ['Calculus', 'Biology'],
+      );
+    }
     _loadCurrentProfile();
   }
 
   Future<void> _loadCurrentProfile() async {
+    final user = SupabaseService.instance.currentUser;
+    if (user != null && SupabaseService.instance.isInitialized) {
+      try {
+        final profile = await SupabaseService.instance.getProfile(user.id);
+        if (profile == null) {
+          if (mounted) {
+            setState(() {
+              _isFetchingProfile = false;
+              _loadError = 'Could not load your profile from the server.';
+            });
+          }
+          return;
+        }
+
+        final remoteName = (profile['display_name'] as String?)?.trim() ?? '';
+        final rawSubjects = profile['subjects'];
+        final remoteSubjects = rawSubjects is List
+            ? rawSubjects
+                .map((e) => e.toString().trim())
+                .where((e) => e.isNotEmpty)
+                .toList()
+            : <String>[];
+
+        if (mounted) {
+          setState(() {
+            _nameController.text = remoteName;
+            _selectedSubjects
+              ..clear()
+              ..addAll(remoteSubjects);
+            _isFetchingProfile = false;
+            _loadError = null;
+          });
+        }
+      } catch (e) {
+        if (mounted) {
+          setState(() {
+            _isFetchingProfile = false;
+            _loadError = 'Failed to load profile: $e';
+          });
+        }
+      }
+      return;
+    }
+
     final prefs = await SharedPreferences.getInstance();
     final localName = prefs.getString('user_display_name');
     final localSubjects = prefs.getStringList('user_subjects');
@@ -93,24 +150,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     try {
       final subjectsList = _selectedSubjects.toList();
 
-      // 1. Save locally for guest and instant offline availability
+      // 1. Update Supabase first for signed-in accounts so remote failure
+      // prevents false local success or dismissal.
+      final user = SupabaseService.instance.currentUser;
+      if (user != null && SupabaseService.instance.isInitialized) {
+        await SupabaseService.instance.updateProfile(
+          userId: user.id,
+          displayName: newName,
+          subjects: subjectsList,
+        );
+      }
+
+      // 2. Persist locally once remote update succeeded (or for guest mode)
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('user_display_name', newName);
       await prefs.setStringList('user_subjects', subjectsList);
-
-      // 2. Save to Supabase if logged in
-      final user = SupabaseService.instance.currentUser;
-      if (user != null && SupabaseService.instance.isInitialized) {
-        try {
-          await SupabaseService.instance.updateProfile(
-            userId: user.id,
-            displayName: newName,
-            subjects: subjectsList,
-          );
-        } catch (e) {
-          debugPrint('Supabase profile update note: $e');
-        }
-      }
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -158,7 +212,47 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ),
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
+        child: _isFetchingProfile
+            ? const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              )
+            : _loadError != null
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24.0),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.error_outline_rounded,
+                            size: 48,
+                            color: AppColors.error,
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            _loadError!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: context.textColor,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: () {
+                              setState(() {
+                                _isFetchingProfile = true;
+                                _loadError = null;
+                              });
+                              _loadCurrentProfile();
+                            },
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

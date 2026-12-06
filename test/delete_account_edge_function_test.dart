@@ -133,6 +133,11 @@ void main() {
       await tester.tap(deleteBtn);
       await tester.pumpAndSettle();
 
+      // Confirmation dialog surfaces first
+      expect(find.text('Confirm Permanent Deletion'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Delete Forever'));
+      await tester.pumpAndSettle();
+
       // Deletion failed: user stays on DeleteAccountScreen
       expect(find.byType(DeleteAccountScreen), findsOneWidget);
       // Local preferences NOT wiped

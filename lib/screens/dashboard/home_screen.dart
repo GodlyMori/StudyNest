@@ -5,6 +5,7 @@ import '../../ml/bkt_mastery.dart';
 import '../../services/mastery_service.dart';
 import '../../services/recommendation_engine.dart';
 import '../../services/streak_service.dart';
+import '../../services/supabase_service.dart';
 import '../../services/xp_service.dart';
 import '../quiz/quiz_screen.dart';
 import '../groups/study_groups_screen.dart';
@@ -16,8 +17,23 @@ import '../recommendations/recommendations_hub_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final Function(int)? onNavigateTab;
+  final int refreshTrigger;
+  final DateTime Function()? nowProvider;
 
-  const HomeScreen({super.key, this.onNavigateTab});
+  const HomeScreen({
+    super.key,
+    this.onNavigateTab,
+    this.refreshTrigger = 0,
+    this.nowProvider,
+  });
+
+  /// Returns a time-aware greeting for the given hour (0–23).
+  @visibleForTesting
+  static String greetingForHour(int hour) {
+    if (hour < 12) return 'Good morning,';
+    if (hour < 17) return 'Good afternoon,';
+    return 'Good evening,';
+  }
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -26,6 +42,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _streak = 0;
   int _totalXp = 0;
+  String _displayName = 'Guest Student';
+  String _avatarInitials = 'G';
   List<RecommendationItem> _recommendations = [];
   List<TopicMastery> _dueTopics = [];
 
@@ -35,13 +53,25 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadHomeData();
   }
 
+  @override
+  void didUpdateWidget(HomeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.refreshTrigger != oldWidget.refreshTrigger) {
+      _loadHomeData();
+    }
+  }
+
   Future<void> _loadHomeData() async {
+    final userDisplay =
+        await SupabaseService.instance.resolveActiveUserDisplay();
     final streakData = await StreakService.getCurrentStreakData();
     final totalXp = await XpService.getTotalXp();
     final recs = await RecommendationEngine.getRankedRecommendations();
     final due = await MasteryService.tracker.getDueTopics();
     if (mounted) {
       setState(() {
+        _displayName = userDisplay.displayName;
+        _avatarInitials = userDisplay.initials;
         _streak = streakData.currentStreak;
         _totalXp = totalXp;
         _recommendations = recs;
@@ -50,8 +80,21 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  String _owlBannerLine() {
+    if (_recommendations.isEmpty) {
+      return 'Take the diagnostic quiz to build your plan.';
+    }
+    final top = _recommendations.first;
+    if (_isQuizAction(top)) {
+      return 'Focus on ${top.topic} — tap For You for a quiz!';
+    }
+    return 'Keep ${top.topic} fresh — tap For You to review!';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final now = (widget.nowProvider ?? DateTime.now)();
+    final greeting = HomeScreen.greetingForHour(now.hour);
     return Scaffold(
       backgroundColor: context.scaffoldBackgroundColor,
       body: SafeArea(
@@ -72,7 +115,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Good afternoon,',
+                            greeting,
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
@@ -81,7 +124,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Alvin',
+                            _displayName,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 24,
@@ -104,7 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             Navigator.push(
                               context,
                               MaterialPageRoute(builder: (context) => const ProfileScreen()),
-                            );
+                            ).then((_) => _loadHomeData());
                           }
                         },
                         child: Container(
@@ -115,9 +158,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             shape: BoxShape.circle,
                           ),
                           alignment: Alignment.center,
-                          child: const Text(
-                            'A',
-                            style: TextStyle(
+                          child: Text(
+                            _avatarInitials,
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -331,9 +374,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ],
                                     ),
                                     const SizedBox(height: 4),
-                                    const Text(
-                                      'Ready for your 5-min Calculus check-in?',
-                                      style: TextStyle(
+                                    Text(
+                                      _owlBannerLine(),
+                                      key: const Key('home_owl_banner_line'),
+                                      style: const TextStyle(
                                         fontSize: 13,
                                         color: Color(0xFF475569),
                                         height: 1.35,
@@ -758,7 +802,10 @@ class _HomeScreenState extends State<HomeScreen> {
       await Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => const MaterialsScreen(),
+          builder: (context) => MaterialsScreen(
+            initialTopic: rec.topic,
+            initialSubject: rec.subject,
+          ),
         ),
       );
     }

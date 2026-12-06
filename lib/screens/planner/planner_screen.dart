@@ -119,12 +119,26 @@ class _PlannerScreenState extends State<PlannerScreen> {
 
   Future<void> _scheduleDueReview(TopicMastery review) async {
     final selectedDate = _weekDates[_selectedDayIndex];
-    final alreadyGranted = await NotificationService.isPermissionGranted();
-    final alreadyRequested = await NotificationService.hasRequestedPermission();
-    bool reminderEnabled = alreadyGranted;
+    final pushEnabled = await NotificationService.isPushNotificationsEnabled();
+    final studyRemindersEnabled =
+        await NotificationService.isStudyRemindersEnabled();
 
-    if (!alreadyGranted && !alreadyRequested && mounted) {
-      reminderEnabled = await NotificationPermissionDialog.requestIfNeeded(context);
+    bool reminderEnabled = false;
+    String disabledReason = 'notifications not allowed';
+
+    if (!pushEnabled) {
+      disabledReason = 'push notifications disabled';
+    } else if (!studyRemindersEnabled) {
+      disabledReason = 'study reminders disabled';
+    } else {
+      final alreadyGranted = await NotificationService.isPermissionGranted();
+      final alreadyRequested = await NotificationService.hasRequestedPermission();
+      reminderEnabled = alreadyGranted;
+
+      if (!alreadyGranted && !alreadyRequested && mounted) {
+        reminderEnabled =
+            await NotificationPermissionDialog.requestIfNeeded(context);
+      }
     }
 
     final title = 'Review: ${review.topic}';
@@ -146,7 +160,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
           content: Text(
             reminderEnabled
                 ? 'Scheduled $title for ${_days[_selectedDayIndex]}!'
-                : 'Scheduled $title — reminder off, notifications not allowed',
+                : 'Scheduled $title — reminder off, $disabledReason',
           ),
           backgroundColor:
               reminderEnabled ? AppColors.success : AppColors.textSecondary,

@@ -97,9 +97,14 @@ class AddStudySessionScreen extends StatefulWidget {
     final sessionId = existingId ??
         'session_${DateTime.now().millisecondsSinceEpoch}_${_sessionSeq++}';
     final notificationId = sessionId.hashCode & 0x7FFFFFFF;
+    final pushEnabled = await NotificationService.isPushNotificationsEnabled();
+    final studyRemindersEnabled =
+        await NotificationService.isStudyRemindersEnabled();
+    final effectiveReminderEnabled =
+        reminderEnabled && pushEnabled && studyRemindersEnabled;
 
     if (previousNotificationId != null &&
-        (!reminderEnabled || previousNotificationId != notificationId)) {
+        (!effectiveReminderEnabled || previousNotificationId != notificationId)) {
       await NotificationService.cancelReminder(previousNotificationId);
     }
 
@@ -113,13 +118,13 @@ class AddStudySessionScreen extends StatefulWidget {
       type: type,
       duration: '$durationMinutes min',
       status: status,
-      reminderEnabled: reminderEnabled,
-      notificationId: reminderEnabled ? notificationId : null,
+      reminderEnabled: effectiveReminderEnabled,
+      notificationId: effectiveReminderEnabled ? notificationId : null,
     );
 
     await PlannerService.saveSession(session);
 
-    if (reminderEnabled) {
+    if (effectiveReminderEnabled) {
       final scheduledDateTime = DateTime(
         normalizedDate.year,
         normalizedDate.month,

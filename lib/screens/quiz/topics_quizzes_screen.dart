@@ -8,7 +8,14 @@ import 'custom_quiz_screen.dart';
 import 'quiz_screen.dart';
 
 class TopicsQuizzesScreen extends StatefulWidget {
-  const TopicsQuizzesScreen({super.key});
+  final String? initialTopic;
+  final String? initialSubject;
+
+  const TopicsQuizzesScreen({
+    super.key,
+    this.initialTopic,
+    this.initialSubject,
+  });
 
   @override
   State<TopicsQuizzesScreen> createState() => _TopicsQuizzesScreenState();
@@ -17,11 +24,26 @@ class TopicsQuizzesScreen extends StatefulWidget {
 class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
   Map<String, TopicMastery> _masteries = {};
   bool _isLoadingMasteries = true;
+  late bool _isFocusedOnTopic;
 
   @override
   void initState() {
     super.initState();
+    _isFocusedOnTopic =
+        widget.initialTopic != null && widget.initialTopic!.trim().isNotEmpty;
     _loadMasteries();
+  }
+
+  @override
+  void didUpdateWidget(TopicsQuizzesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialTopic != oldWidget.initialTopic ||
+        widget.initialSubject != oldWidget.initialSubject) {
+      setState(() {
+        _isFocusedOnTopic =
+            widget.initialTopic != null && widget.initialTopic!.trim().isNotEmpty;
+      });
+    }
   }
 
   Future<void> _loadMasteries() async {
@@ -50,16 +72,49 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final mathTopics = QuizQuestionBank.getTopicsForBankSubject('Calculus')
+    final allMathTopics = QuizQuestionBank.getTopicsForBankSubject('Calculus')
         .where((t) => t.questionCount > 0)
         .toList();
-    final scienceTopics = [
+    final allScienceTopics = [
       ...QuizQuestionBank.getTopicsForBankSubject('Biology'),
       ...QuizQuestionBank.getTopicsForBankSubject('Physics'),
     ].where((t) => t.questionCount > 0).toList();
-    final historyTopics = QuizQuestionBank.getTopicsForBankSubject('History')
+    final allHistoryTopics = QuizQuestionBank.getTopicsForBankSubject('History')
         .where((t) => t.questionCount > 0)
         .toList();
+
+    final rawTopic = widget.initialTopic?.trim() ?? '';
+    final rawSubject = widget.initialSubject?.trim() ?? '';
+    var mathTopics = allMathTopics;
+    var scienceTopics = allScienceTopics;
+    var historyTopics = allHistoryTopics;
+    bool showingFocusedTopic = false;
+
+    if (_isFocusedOnTopic && rawTopic.isNotEmpty) {
+      bool matchesEntry(({String subject, String topic, int questionCount, String difficultyLabel}) e, {bool requireSubject = false}) {
+        final topicMatch = e.topic.toLowerCase() == rawTopic.toLowerCase();
+        if (!topicMatch) return false;
+        if (requireSubject && rawSubject.isNotEmpty) {
+          return e.subject.toLowerCase() == rawSubject.toLowerCase();
+        }
+        return true;
+      }
+
+      final requireSubj = rawSubject.isNotEmpty &&
+          [...allMathTopics, ...allScienceTopics, ...allHistoryTopics]
+              .any((e) => matchesEntry(e, requireSubject: true));
+
+      final fMath = allMathTopics.where((e) => matchesEntry(e, requireSubject: requireSubj)).toList();
+      final fSci = allScienceTopics.where((e) => matchesEntry(e, requireSubject: requireSubj)).toList();
+      final fHist = allHistoryTopics.where((e) => matchesEntry(e, requireSubject: requireSubj)).toList();
+
+      if (fMath.isNotEmpty || fSci.isNotEmpty || fHist.isNotEmpty) {
+        mathTopics = fMath;
+        scienceTopics = fSci;
+        historyTopics = fHist;
+        showingFocusedTopic = true;
+      }
+    }
 
     return Scaffold(
       backgroundColor: context.scaffoldBackgroundColor,
@@ -72,26 +127,50 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Quizzes & Topics',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
-                          color: context.textColor,
+                  Expanded(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        if (Navigator.canPop(context)) ...[
+                          Semantics(
+                            button: true,
+                            label: 'Back',
+                            child: IconButton(
+                              tooltip: 'Back',
+                              icon: Icon(
+                                Icons.arrow_back,
+                                color: context.textColor,
+                              ),
+                              onPressed: () => Navigator.pop(context),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Quizzes & Topics',
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.bold,
+                                  color: context.textColor,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Pick a topic from the bank to start a quiz.',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: context.textSecondaryColor,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Pick a topic from the bank to start a quiz.',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: context.textSecondaryColor,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   Image.asset(
                     AppAssets.owlThinking,
@@ -242,6 +321,50 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
               ),
 
               const SizedBox(height: 24),
+
+              if (showingFocusedTopic) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: AppColors.accentLight,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.accent.withOpacity(0.4)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Showing topic: $rawTopic',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textDark,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        key: const Key('show_all_topics_button'),
+                        onPressed: () {
+                          setState(() => _isFocusedOnTopic = false);
+                        },
+                        style: TextButton.styleFrom(
+                          minimumSize: Size.zero,
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        ),
+                        child: const Text(
+                          'Show all',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.accentDark,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
 
               if (mathTopics.isNotEmpty) ...[
                 _buildSubjectCategory(
