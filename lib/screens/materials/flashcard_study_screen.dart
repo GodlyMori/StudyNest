@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../models/flashcard.dart';
@@ -18,9 +19,17 @@ class FlashcardStudyScreen extends StatefulWidget {
 }
 
 class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
+  final Random _random = Random();
+  late List<Flashcard> _deck;
   int _currentIndex = 0;
   bool _isFlipped = false;
   int _reviewedCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _deck = List<Flashcard>.from(widget.cards);
+  }
 
   void _flip() {
     setState(() {
@@ -28,12 +37,50 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
     });
   }
 
+  void _previousCard() {
+    if (_currentIndex <= 0) return;
+    setState(() {
+      _currentIndex--;
+      _isFlipped = false;
+    });
+  }
+
+  void _shuffleDeck() {
+    if (_deck.length <= 1) {
+      setState(() {
+        _currentIndex = 0;
+        _isFlipped = false;
+      });
+      return;
+    }
+
+    final beforeIds = _deck.map((c) => c.id).toList();
+    final shuffled = List<Flashcard>.from(_deck)..shuffle(_random);
+    var changed = false;
+    for (var i = 0; i < beforeIds.length; i++) {
+      if (shuffled[i].id != beforeIds[i]) {
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) {
+      final first = shuffled.removeAt(0);
+      shuffled.add(first);
+    }
+
+    setState(() {
+      _deck = shuffled;
+      _currentIndex = 0;
+      _isFlipped = false;
+    });
+  }
+
   Future<void> _score(int quality) async {
-    final card = widget.cards[_currentIndex];
+    final card = _deck[_currentIndex];
     await FlashcardService.recordReview(cardId: card.id, quality: quality);
     _reviewedCount++;
 
-    if (_currentIndex + 1 < widget.cards.length) {
+    if (_currentIndex + 1 < _deck.length) {
       setState(() {
         _currentIndex++;
         _isFlipped = false;
@@ -72,7 +119,7 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.cards.isEmpty) {
+    if (_deck.isEmpty) {
       return Scaffold(
         backgroundColor: AppColors.backgroundLight,
         appBar: AppBar(
@@ -87,7 +134,7 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
       );
     }
 
-    final card = widget.cards[_currentIndex];
+    final card = _deck[_currentIndex];
 
     return Scaffold(
       backgroundColor: context.scaffoldBackgroundColor,
@@ -104,7 +151,7 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
           ),
         ),
         title: Text(
-          '${widget.title} (${_currentIndex + 1}/${widget.cards.length})',
+          '${widget.title} (${_currentIndex + 1}/${_deck.length})',
           style: TextStyle(
             color: context.textColor,
             fontWeight: FontWeight.bold,
@@ -112,6 +159,15 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
           ),
         ),
         centerTitle: true,
+        actions: [
+          if (_deck.length > 1)
+            IconButton(
+              key: const Key('shuffle_flashcards_button'),
+              tooltip: 'Shuffle deck',
+              icon: Icon(Icons.shuffle_rounded, color: context.textColor),
+              onPressed: _shuffleDeck,
+            ),
+        ],
       ),
       body: SafeArea(
         child: Padding(
@@ -119,7 +175,7 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
           child: Column(
             children: [
               LinearProgressIndicator(
-                value: (_currentIndex + 1) / widget.cards.length,
+                value: (_currentIndex + 1) / _deck.length,
                 backgroundColor: context.borderColor,
                 valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
                 minHeight: 6,
@@ -226,30 +282,65 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
               ),
             ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
 
-              // Rating Buttons (SM-2 quality grades)
+              // Rating Buttons (all 6 SM-2 quality grades 0-5) + Previous nav
               if (_isFlipped)
                 Column(
                   children: [
-                    const Text(
-                      'How well did you remember?',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textSecondary,
-                      ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        OutlinedButton.icon(
+                          key: const Key('previous_flashcard_button'),
+                          onPressed: _currentIndex > 0 ? _previousCard : null,
+                          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 14),
+                          label: const Text('Previous'),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                        const Text(
+                          'How well did you remember?',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Row(
                       children: [
                         _buildGradeButton(
-                          label: 'Again',
+                          label: 'Blackout',
                           sub: 'Reset',
+                          quality: 0,
+                          color: AppColors.error,
+                        ),
+                        const SizedBox(width: 8),
+                        _buildGradeButton(
+                          label: 'Again',
+                          sub: 'Retry',
                           quality: 1,
                           color: AppColors.error,
                         ),
                         const SizedBox(width: 8),
+                        _buildGradeButton(
+                          label: 'Almost',
+                          sub: 'Review',
+                          quality: 2,
+                          color: AppColors.warning,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
                         _buildGradeButton(
                           label: 'Hard',
                           sub: '+1d',
@@ -275,32 +366,51 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
                   ],
                 )
               else
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: Semantics(
-                    button: true,
-                    label: 'Show Answer',
-                    excludeSemantics: true,
-                    child: ElevatedButton(
-                      onPressed: _flip,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
+                Row(
+                  children: [
+                    OutlinedButton.icon(
+                      key: const Key('previous_flashcard_button'),
+                      onPressed: _currentIndex > 0 ? _previousCard : null,
+                      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 15),
+                      label: const Text('Previous'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        elevation: 0,
                       ),
-                      child: const Text(
-                        'Show Answer',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: Semantics(
+                          button: true,
+                          label: 'Show Answer',
+                          excludeSemantics: true,
+                          child: ElevatedButton(
+                            onPressed: _flip,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              elevation: 0,
+                            ),
+                            child: const Text(
+                              'Show Answer',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
             ],
           ),
@@ -320,6 +430,7 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
         button: true,
         label: 'Rate $label',
         child: InkWell(
+          key: Key('grade_button_$quality'),
           onTap: () => _score(quality),
           borderRadius: BorderRadius.circular(12),
           child: Container(

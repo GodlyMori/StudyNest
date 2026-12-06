@@ -78,13 +78,14 @@ class _MakeFlashcardsScreenState extends State<MakeFlashcardsScreen> {
     });
   }
 
+  bool _isDraftValid(_CardDraft draft) {
+    return draft.isSelected &&
+        draft.frontController.text.trim().isNotEmpty &&
+        draft.backController.text.trim().isNotEmpty;
+  }
+
   Future<void> _saveCards() async {
-    final selectedDrafts = _cards.where((c) => c.isSelected).toList();
-    final validDrafts = selectedDrafts
-        .where((c) =>
-            c.frontController.text.trim().isNotEmpty &&
-            c.backController.text.trim().isNotEmpty)
-        .toList();
+    final validDrafts = _cards.where(_isDraftValid).toList();
 
     if (validDrafts.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -133,7 +134,7 @@ class _MakeFlashcardsScreenState extends State<MakeFlashcardsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final selectedCount = _cards.where((c) => c.isSelected).length;
+    final selectedCount = _cards.where(_isDraftValid).length;
 
     return Scaffold(
       backgroundColor: context.scaffoldBackgroundColor,
@@ -238,6 +239,7 @@ class _MakeFlashcardsScreenState extends State<MakeFlashcardsScreen> {
                         TextField(
                           controller: draft.frontController,
                           enabled: draft.isSelected,
+                          onChanged: (_) => setState(() {}),
                           decoration: InputDecoration(
                             labelText: 'Front (Prompt / Term / Formula)',
                             labelStyle: const TextStyle(fontSize: 13),
@@ -258,6 +260,7 @@ class _MakeFlashcardsScreenState extends State<MakeFlashcardsScreen> {
                         TextField(
                           controller: draft.backController,
                           enabled: draft.isSelected,
+                          onChanged: (_) => setState(() {}),
                           decoration: InputDecoration(
                             labelText: 'Back (Definition / Answer / Value)',
                             labelStyle: const TextStyle(fontSize: 13),

@@ -17,13 +17,31 @@ class MaterialsScreen extends StatefulWidget {
     this.recommendations,
   });
 
+  /// Exposed for unit testing recommendation material matching.
+  @visibleForTesting
+  static List<StudyMaterial> computeRecommendedMaterials(
+    List<StudyMaterial> allMaterials,
+    List<RecommendationItem>? recommendations,
+  ) {
+    return _MaterialsScreenState._computeRecommendedMaterials(
+      allMaterials,
+      recommendations,
+    );
+  }
+
   @override
   State<MaterialsScreen> createState() => _MaterialsScreenState();
 }
 
 class _MaterialsScreenState extends State<MaterialsScreen> {
   int _selectedCategoryIndex = 0;
-  final List<String> _categories = ['All', 'Maths', 'Science', 'History'];
+  final List<String> _categories = [
+    'All',
+    'Maths',
+    'Science',
+    'History',
+    'Downloaded',
+  ];
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   Set<String> _downloadedIds = {};
@@ -63,34 +81,67 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
     }
   }
 
-  /// Checks if a study material matches a recommended topic.
-  static bool _matchesTopic(StudyMaterial material, String topic) {
+  /// Checks if a study material title directly matches a recommended topic.
+  static bool _matchesTopicTitle(StudyMaterial material, String topic) {
     final tLower = topic.toLowerCase().trim();
     final mTitleLower = material.title.toLowerCase();
+
+    if (mTitleLower.contains(tLower)) {
+      return true;
+    }
+
+    if (tLower.endsWith('s') && tLower.length > 3) {
+      final stem = tLower.substring(0, tLower.length - 1);
+      if (mTitleLower.contains(stem)) {
+        return true;
+      }
+    }
+
+    if (tLower.contains('world war') ||
+        tLower.contains('ww2') ||
+        tLower.contains('wwii')) {
+      if (mTitleLower.contains('ww2') ||
+          mTitleLower.contains('wwii') ||
+          mTitleLower.contains('world war')) {
+        return true;
+      }
+    }
+
+    final words = tLower.split(RegExp(r'\s+')).where((w) => w.length >= 4);
+    for (final word in words) {
+      if (mTitleLower.contains(word)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /// Checks if a study material matches a recommended topic.
+  static bool _matchesTopic(StudyMaterial material, String topic) {
+    if (_matchesTopicTitle(material, topic)) {
+      return true;
+    }
+    final tLower = topic.toLowerCase().trim();
     final mContentLower = material.content.toLowerCase();
     final mMetaLower = material.meta.toLowerCase();
 
     // Direct substring match
-    if (mTitleLower.contains(tLower) ||
-        mContentLower.contains(tLower) ||
-        mMetaLower.contains(tLower)) {
+    if (mContentLower.contains(tLower) || mMetaLower.contains(tLower)) {
       return true;
     }
 
     // Stem match (e.g. 'Integrals' -> 'integral')
     if (tLower.endsWith('s') && tLower.length > 3) {
       final stem = tLower.substring(0, tLower.length - 1);
-      if (mTitleLower.contains(stem) || mContentLower.contains(stem)) {
+      if (mContentLower.contains(stem)) {
         return true;
       }
     }
 
     // Synonym match (e.g. 'World War II' -> 'ww2')
     if (tLower.contains('world war') || tLower.contains('ww2') || tLower.contains('wwii')) {
-      if (mTitleLower.contains('ww2') ||
-          mTitleLower.contains('wwii') ||
-          mTitleLower.contains('world war') ||
-          mContentLower.contains('1939') ||
+      if (mContentLower.contains('1939') ||
           mContentLower.contains('world war')) {
         return true;
       }
@@ -99,7 +150,7 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
     // Keyword match
     final words = tLower.split(RegExp(r'\s+')).where((w) => w.length >= 4);
     for (final word in words) {
-      if (mTitleLower.contains(word) || mContentLower.contains(word)) {
+      if (mContentLower.contains(word)) {
         return true;
       }
     }
@@ -125,10 +176,17 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
           .where((m) => m.category.toLowerCase() == targetCategory.toLowerCase())
           .toList();
 
-      // Prefer materials matching the specific recommended topic
-      final topicMatches = categoryMaterials
-          .where((m) => _matchesTopic(m, rec.topic))
+      // Prefer materials whose title matches the specific topic before falling
+      // back to broader content matches (prevents cross-topic bleed such as
+      // "physiological" inside cell biology notes outranking Physiology notes).
+      final titleMatches = categoryMaterials
+          .where((m) => _matchesTopicTitle(m, rec.topic))
           .toList();
+      final topicMatches = titleMatches.isNotEmpty
+          ? titleMatches
+          : categoryMaterials
+              .where((m) => _matchesTopic(m, rec.topic))
+              .toList();
 
       if (topicMatches.isNotEmpty) {
         for (final m in topicMatches) {
@@ -201,7 +259,7 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
         final locationMsg = location != null && location.isNotEmpty ? ' • Saved to $location' : '';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Downloaded$locationMsg'),
+            content: Text('Saved for offline$locationMsg'),
             duration: const Duration(seconds: 3),
             backgroundColor: AppColors.success,
           ),
@@ -304,7 +362,9 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
     final selectedCategory = _categories[_selectedCategoryIndex];
     final filteredMaterials = baseMaterials.where((m) {
       final matchesCategory = _selectedCategoryIndex == 0 ||
-          m.category == selectedCategory;
+          (selectedCategory == 'Downloaded'
+              ? _downloadedIds.contains(m.id)
+              : m.category == selectedCategory);
       final matchesSearch = _matchesQuery(m, _searchQuery);
       return matchesCategory && matchesSearch;
     }).toList();
@@ -597,8 +657,8 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
                                   children: [
                                     Text(
                                       isDownloaded
-                                          ? 'Downloaded'
-                                          : 'Needs Internet',
+                                          ? 'Saved for offline'
+                                          : 'Not saved',
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
@@ -610,8 +670,8 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
                                     const SizedBox(width: 8),
                                     IconButton(
                                       tooltip: isDownloaded
-                                          ? 'Downloaded (Tap to remove)'
-                                          : 'Download offline',
+                                          ? 'Saved for offline (Tap to remove)'
+                                          : 'Save for offline',
                                       icon: Icon(
                                         isDownloaded
                                             ? Icons.check_circle

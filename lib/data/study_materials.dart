@@ -1,12 +1,32 @@
 import '../models/study_material.dart';
 
 class StudyMaterialBank {
-  static const List<StudyMaterial> defaultMaterials = [
-    StudyMaterial(
+  static StudyMaterial _material({
+    required String id,
+    required String title,
+    required String category,
+    required String difficulty,
+    required String content,
+  }) {
+    return StudyMaterial(
+      id: id,
+      title: title,
+      category: category,
+      meta: StudyMaterial.buildMeta(
+        category: category,
+        content: content,
+        difficulty: difficulty,
+      ),
+      content: content,
+    );
+  }
+
+  static final List<StudyMaterial> defaultMaterials = [
+    _material(
       id: 'mat_derivatives',
       title: 'Derivatives Cheat Sheet',
       category: 'Maths',
-      meta: 'Maths • 15 min • Easy',
+      difficulty: 'Easy',
       content:
           'OVERVIEW & KEY CONCEPTS\n'
           'A derivative represents the instantaneous rate of change of a function with respect to its variable. '
@@ -60,11 +80,11 @@ class StudyMaterialBank {
           'QUICK SUMMARY\n'
           'Derivatives quantify instantaneous change and curve tangent slopes. Remember power rule brings down the exponent, product and quotient rules preserve cross-terms, and chain rule multiplies by inner rate.',
     ),
-    StudyMaterial(
+    _material(
       id: 'mat_cell_structure',
       title: 'Cell Structure Notes',
       category: 'Science',
-      meta: 'Science • 18 min • Medium',
+      difficulty: 'Medium',
       content:
           'OVERVIEW & CELL THEORY\n'
           'All living organisms are made of cells, the basic structural and functional units of life. '
@@ -112,11 +132,11 @@ class StudyMaterialBank {
           'QUICK SUMMARY\n'
           'Eukaryotic cells thrive through organelle specialization: the nucleus safeguards genetic instructions, ribosomes and ER build proteins, the Golgi ships them, and mitochondria generate ATP to fuel cellular metabolism.',
     ),
-    StudyMaterial(
+    _material(
       id: 'mat_ww2_timeline',
       title: 'WW2 Timeline',
       category: 'History',
-      meta: 'History • 16 min • Easy',
+      difficulty: 'Easy',
       content:
           'OVERVIEW & GLOBAL CONFLICT\n'
           'World War II (1939-1945) was the most destructive global military conflict in history, engaging over 100 million personnel across 30 nations. '
@@ -157,11 +177,11 @@ class StudyMaterialBank {
           'QUICK SUMMARY\n'
           'World War II erupted with the 1939 invasion of Poland, expanded globally in 1941 with Barbarossa and Pearl Harbor, turned in 1942-1943 at Midway and Stalingrad, and ended in 1945 with V-E Day (May 8) and V-J Day (September 2).',
     ),
-    StudyMaterial(
+    _material(
       id: 'mat_calculus_integrals',
       title: 'Calculus Integral Tables',
       category: 'Maths',
-      meta: 'Maths • 20 min • Hard',
+      difficulty: 'Hard',
       content:
           'OVERVIEW & FUNDAMENTAL THEOREMS\n'
           'Integration is the reverse operation of differentiation, computing accumulated quantities, continuous sums, and areas under curves. '
@@ -232,6 +252,186 @@ class StudyMaterialBank {
           '5. Selecting parts in reverse order: if dv is harder to integrate than the original integral, reassign u and dv using LIATE.\n\n'
           'QUICK SUMMARY\n'
           'Integrals calculate cumulative change and areas under curves. Master foundational polynomial, trigonometric, and exponential integration rules, then deploy u-substitution for composite forms and integration by parts for products.',
+    ),
+    _material(
+      id: 'mat_optics_waves',
+      title: 'Optics & Waves Guide',
+      category: 'Science',
+      difficulty: 'Medium',
+      content:
+          'OVERVIEW & WAVE PROPERTIES\n'
+          'Waves transfer energy and momentum through space or a physical medium without net transport of matter. '
+          'Transverse waves oscillate perpendicular to the direction of travel (such as electromagnetic light waves), whereas '
+          'longitudinal waves oscillate parallel to propagation (such as sound waves in air). '
+          'Every periodic wave obeys the fundamental wave speed equation v = f * lambda, linking wave speed v, frequency f in Hertz, and wavelength lambda in meters.\n\n'
+          'GEOMETRIC OPTICS, REFLECTION & REFRACTION\n'
+          'Key relationships governing light rays and optical elements:\n'
+          '- Law of Reflection: angle of incidence equals angle of reflection (theta_i = theta_r), measured from the surface normal.\n'
+          '- Index of Refraction: n = c / v, where c is vacuum light speed (3.00 * 10^8 m/s) and v is speed in the medium.\n'
+          '- Snell\'s Law: n_1 * sin(theta_1) = n_2 * sin(theta_2), describing ray bending across media boundaries.\n'
+          '- Critical Angle for Total Internal Reflection (when n_1 > n_2): sin(theta_c) = n_2 / n_1.\n'
+          '- Thin-Lens Equation: 1 / f = 1 / d_o + 1 / d_i, where f is focal length, d_o is object distance, and d_i is image distance.\n'
+          '- Lateral Magnification: m = -d_i / d_o = h_i / h_o; positive m denotes an upright virtual image, negative m denotes an inverted real image.\n'
+          '- Constructive & Destructive Interference: path differences of m*lambda produce bright constructive fringes, while (m + 0.5)*lambda produce dark destructive cancellation.\n\n'
+          'WORKED EXAMPLES WITH STEP-BY-STEP SOLUTIONS\n'
+          'Example 1 (Wave Equation for Acoustic Propagation):\n'
+          'A tuning fork emits a 170 Hz sound wave traveling through room-temperature air at 340 m/s. Find its wavelength and period.\n'
+          'Step 1: Rearrange v = f * lambda for wavelength:\n'
+          '  lambda = v / f = 340 m/s / 170 Hz = 2.0 meters.\n'
+          'Step 2: Compute period T = 1 / f:\n'
+          '  T = 1 / 170 = 0.00588 seconds (5.88 ms).\n'
+          'Verification: f * lambda = 170 * 2.0 = 340 m/s. Exact.\n\n'
+          'Example 2 (Snell\'s Law Across Air-to-Glass Boundary):\n'
+          'A monochromatic beam enters crown glass (n_2 = 1.50) from air (n_1 = 1.00) at an incident angle of 30 degrees to the normal. Determine the refracted angle theta_2.\n'
+          'Step 1: Substitute known values into n_1 * sin(theta_1) = n_2 * sin(theta_2):\n'
+          '  1.00 * sin(30 degrees) = 1.50 * sin(theta_2)\n'
+          '  0.50 = 1.50 * sin(theta_2).\n'
+          'Step 2: Solve for sin(theta_2):\n'
+          '  sin(theta_2) = 0.50 / 1.50 = 1/3 ≈ 0.3333.\n'
+          'Step 3: Take arcsine: theta_2 = arcsin(0.3333) ≈ 19.5 degrees.\n'
+          'Conclusion: Because glass is optically denser than air (n_2 > n_1), the ray bends toward the normal.\n\n'
+          'Example 3 (Thin Converging Lens Image Formation):\n'
+          'An upright candle is placed 30 cm in front of a converging lens with focal length f = +10 cm. Locate and classify the image.\n'
+          'Step 1: Apply 1 / f = 1 / d_o + 1 / d_i:\n'
+          '  1 / 10 = 1 / 30 + 1 / d_i\n'
+          '  1 / d_i = 1 / 10 - 1 / 30 = 3 / 30 - 1 / 30 = 2 / 30 = 1 / 15.\n'
+          'Step 2: Solve: d_i = +15 cm (on the opposite side of the lens, meaning a real image).\n'
+          'Step 3: Calculate magnification: m = -d_i / d_o = -15 / 30 = -0.5.\n'
+          'Conclusion: The image is real, inverted, and half the candle\'s height.\n\n'
+          'COMMON MISTAKES TO AVOID\n'
+          '1. Measuring incident and refracted angles from the surface instead of the perpendicular normal line.\n'
+          '2. Thinking wave frequency changes during refraction: frequency remains constant across boundaries while speed and wavelength scale together.\n'
+          '3. Applying diverging lens focal length as positive: diverging lenses always have f < 0.\n\n'
+          'QUICK SUMMARY\n'
+          'Waves follow v = f * lambda with constant frequency across media boundaries. Snell\'s law governs refraction toward or away from the normal, and the thin-lens equation predicts image position, inversion, and magnification.',
+    ),
+    _material(
+      id: 'mat_physiology',
+      title: 'Human Physiology Notes',
+      category: 'Science',
+      difficulty: 'Medium',
+      content:
+          'OVERVIEW & HOMEOSTASIS\n'
+          'Human physiology examines how organ systems coordinate chemical, electrical, and mechanical processes to sustain life. '
+          'Central to survival is homeostasis: maintaining internal variables such as core temperature (around 37 degrees Celsius), '
+          'arterial blood pH (7.35 to 7.45), and blood glucose within narrow bounds despite environmental swings. '
+          'Most physiological control relies on negative feedback loops comprising a sensor, an integrating control center, and an effector that reverses deviations from the set point.\n\n'
+          'CORE ORGAN SYSTEMS & MECHANISMS\n'
+          'Essential physiological pathways across body systems:\n'
+          '- Cardiovascular System: Cardiac output (CO) equals heart rate (HR) multiplied by stroke volume (SV): CO = HR * SV. Left ventricular contraction drives systemic perfusion, while baroreceptors regulate arterial pressure.\n'
+          '- Respiratory Gas Exchange: Oxygen diffuses down partial pressure gradients across thin alveolar-capillary membranes and binds cooperatively to hemoglobin, whereas carbon dioxide travels primarily as plasma bicarbonate ions (HCO3-).\n'
+          '- Renal Filtration: Each kidney contains roughly one million nephrons that filter plasma at the glomerulus into Bowman\'s capsule, selectively reabsorb glucose and electrolytes in the proximal tubule and loop of Henle, and concentrate urine under antidiuretic hormone (ADH).\n'
+          '- Excitable Membranes & Action Potentials: Resting neurons maintain roughly -70 mV via the Na+/K+ ATPase pump. Threshold depolarization triggers rapid voltage-gated Na+ influx (+30 mV peak), followed by K+ efflux repolarization.\n\n'
+          'WORKED EXAMPLES IN CLINICAL PHYSIOLOGY\n'
+          'Example 1 (Cardiac Output & Exercise Reserve):\n'
+          'At rest, an adult has a heart rate of 70 beats per minute and a stroke volume of 70 mL per beat. During brisk exercise, heart rate rises to 140 bpm and stroke volume rises to 100 mL. Compare resting and exercise cardiac output.\n'
+          'Step 1: Compute resting CO:\n'
+          '  CO_rest = 70 bpm * 70 mL/beat = 4,900 mL/min = 4.90 L/min.\n'
+          'Step 2: Compute exercise CO:\n'
+          '  CO_exercise = 140 bpm * 100 mL/beat = 14,000 mL/min = 14.0 L/min.\n'
+          'Step 3: Determine fold increase: 14.0 / 4.90 ≈ 2.86 times resting output.\n\n'
+          'Example 2 (Mean Arterial Pressure Calculation):\n'
+          'Given a resting blood pressure reading of 120/80 mmHg (systolic SP = 120 mmHg, diastolic DP = 80 mmHg), calculate Mean Arterial Pressure (MAP).\n'
+          'Step 1: Recall that ventricular diastole lasts roughly twice as long as systole at rest: MAP = DP + (1/3) * (SP - DP).\n'
+          'Step 2: Compute pulse pressure: PP = 120 - 80 = 40 mmHg.\n'
+          'Step 3: Compute MAP = 80 + (40 / 3) = 80 + 13.3 = 93.3 mmHg.\n'
+          'Clinical interpretation: A MAP above 65 mmHg is generally required to maintain vital organ perfusion.\n\n'
+          'Example 3 (Negative Feedback Thermoregulation):\n'
+          'Track the physiological response when core body temperature rises to 38.2 degrees Celsius during physical exertion:\n'
+          'Step 1: Thermoreceptors in skin and anterior hypothalamus detect elevation above the 37.0 C set point.\n'
+          'Step 2: Hypothalamic center increases sympathetic outflow to eccrine sweat glands and dilates cutaneous arterioles.\n'
+          'Step 3: Evaporative cooling and surface radiation lower blood temperature back toward 37.0 C, reducing error signal.\n\n'
+          'COMMON MISTAKES TO AVOID\n'
+          '1. Confusing negative feedback with harmful change: negative feedback stabilizes internal states by opposing initial deviations.\n'
+          '2. Assuming carbon dioxide travels mainly bound to hemoglobin: nearly 70% of blood CO2 is transported as dissolved bicarbonate (HCO3-).\n'
+          '3. Calculating MAP as a simple average (SP + DP) / 2: cardiac diastole occupies roughly two-thirds of the cycle at rest.\n\n'
+          'QUICK SUMMARY\n'
+          'Human physiology maintains internal stability through negative feedback across cardiovascular, respiratory, renal, and neural systems, linking cardiac output, gas gradients, nephron reabsorption, and ion channel excitability.',
+    ),
+    _material(
+      id: 'mat_calculus_limits',
+      title: 'Limits & Continuity Guide',
+      category: 'Maths',
+      difficulty: 'Medium',
+      content:
+          'OVERVIEW & INTUITIVE FOUNDATIONS\n'
+          'A limit describes the value a function f(x) approaches as the input x moves arbitrarily close to a target number c, '
+          'regardless of whether f(c) itself is defined. Limits form the rigorous foundation of calculus: both the derivative '
+          '(instantaneous slope) and the definite integral (Riemann sum) are defined using limits. '
+          'A two-sided limit lim(x->c) f(x) = L exists if and only if both the left-hand limit lim(x->c-) f(x) and right-hand limit lim(x->c+) f(x) exist and equal L.\n\n'
+          'CORE LIMIT LAWS & CONTINUITY CRITERIA\n'
+          'Essential tools for evaluating limits and verifying continuity:\n'
+          '- Direct Substitution: If f is a polynomial or rational function defined at c, lim(x->c) f(x) = f(c).\n'
+          '- Indeterminate 0/0 Techniques: Factor and cancel common roots, multiply by the conjugate radical, or combine fractions.\n'
+          '- Squeeze Theorem: If g(x) <= f(x) <= h(x) near c and lim(x->c) g(x) = lim(x->c) h(x) = L, then lim(x->c) f(x) = L.\n'
+          '- Standard Trigonometric Limit: lim(x->0) sin(x) / x = 1 (with x in radians).\n'
+          '- Three Continuity Conditions at x = c: (1) f(c) is defined; (2) lim(x->c) f(x) exists; (3) lim(x->c) f(x) = f(c).\n'
+          '- Intermediate Value Theorem (IVT): If f is continuous on closed [a, b] and k lies between f(a) and f(b), there exists at least one c in [a, b] with f(c) = k.\n\n'
+          'WORKED EXAMPLES WITH STEP-BY-STEP SOLUTIONS\n'
+          'Example 1 (Resolving 0/0 by Factoring):\n'
+          'Evaluate lim(x->2) (x^2 - 4) / (x - 2).\n'
+          'Step 1: Test direct substitution: (2^2 - 4) / (2 - 2) = 0 / 0 (indeterminate).\n'
+          'Step 2: Factor numerator as a difference of squares: x^2 - 4 = (x - 2)(x + 2).\n'
+          'Step 3: Cancel (x - 2) for x ≠ 2: lim(x->2) (x + 2) = 2 + 2 = 4.\n\n'
+          'Example 2 (Conjugate Rationalization of Radicals):\n'
+          'Evaluate lim(x->0) [sqrt(x + 9) - 3] / x.\n'
+          'Step 1: Direct substitution yields (3 - 3) / 0 = 0 / 0.\n'
+          'Step 2: Multiply numerator and denominator by the conjugate [sqrt(x + 9) + 3]:\n'
+          '  Numerator becomes (x + 9) - 9 = x.\n'
+          '  Denominator becomes x * [sqrt(x + 9) + 3].\n'
+          'Step 3: Cancel x (for x ≠ 0): 1 / [sqrt(x + 9) + 3].\n'
+          'Step 4: Evaluate at x = 0: 1 / (3 + 3) = 1 / 6.\n\n'
+          'Example 3 (Piecewise Continuity Constant):\n'
+          'Find constant k so that f(x) = x^2 + 1 for x < 3 and f(x) = 2x + k for x >= 3 is continuous everywhere.\n'
+          'Step 1: Compute left-hand limit: lim(x->3-) (x^2 + 1) = 3^2 + 1 = 10.\n'
+          'Step 2: Compute right-hand value: f(3) = lim(x->3+) (2x + k) = 2(3) + k = 6 + k.\n'
+          'Step 3: Equate limits: 6 + k = 10  ==>  k = 4.\n\n'
+          'COMMON MISTAKES TO AVOID\n'
+          '1. Concluding a limit does not exist simply because direct substitution gives 0/0: 0/0 indicates algebraic simplification is needed.\n'
+          '2. Applying lim(x->0) sin(x)/x = 1 when x is measured in degrees instead of radians.\n'
+          '3. Confusing removable holes (where the limit exists but differs from f(c)) with jump or infinite discontinuities.\n\n'
+          'QUICK SUMMARY\n'
+          'Limits capture approaching behavior independent of function value at the point. Resolve 0/0 indeterminate forms via factoring or conjugates, verify left equals right for continuity, and apply IVT on continuous closed intervals.',
+    ),
+    _material(
+      id: 'mat_cold_war',
+      title: 'Cold War History Guide',
+      category: 'History',
+      difficulty: 'Medium',
+      content:
+          'OVERVIEW & BIPOLAR RIVALRY\n'
+          'The Cold War (1947-1991) was a nearly half-century geopolitical, ideological, and technological confrontation '
+          'between the capitalist Western Bloc led by the United States and the communist Eastern Bloc led by the Soviet Union. '
+          'Although nuclear deterrence prevented direct full-scale war between the superpowers (Mutually Assured Destruction), '
+          'both sides competed fiercely through alliances, espionage, the space race, nuclear stockpiling, and regional proxy conflicts.\n\n'
+          'CHRONOLOGY OF KEY CRISES & TURNING POINTS\n'
+          'Major milestones shaping the Cold War era:\n'
+          '- 1945-1947 (Origins & Containment): Yalta and Potsdam conferences divided postwar Europe into spheres of influence; George Kennan articulated containment, reinforced by the 1947 Truman Doctrine.\n'
+          '- 1948-1949 (Berlin Airlift & NATO): After Stalin blockaded West Berlin, Allied aircraft flew over 277,000 supply sorties; Western allies established NATO in April 1949.\n'
+          '- 1950-1955 (Asian Proxy Conflict & Warsaw Pact): The Korean War (1950-1953) hardened Cold War lines at the 38th Parallel; the USSR formed the Warsaw Pact in 1955 after West Germany joined NATO.\n'
+          '- 1961-1962 (Berlin Wall & Cuban Missile Crisis): East Germany constructed the Berlin Wall in August 1961; in October 1962, the discovery of Soviet missiles in Cuba brought the world to the brink of nuclear war over 13 days before a diplomatic settlement.\n'
+          '- 1969-1979 (Detente & Vietnam): Nuclear Non-Proliferation and SALT I (1972) eased arms tensions while the Vietnam War drained US resources until Saigon fell in 1975.\n'
+          '- 1985-1991 (Reform & Dissolution): Mikhail Gorbachev introduced glasnost (openness) and perestroika (restructuring); Eastern European revolutions culminated in the fall of the Berlin Wall on November 9, 1989 and formal dissolution of the USSR on December 26, 1991.\n\n'
+          'WORKED EXAMPLES & HISTORICAL ANALYSIS\n'
+          'Example 1 (Berlin Airlift Logistics Scale):\n'
+          'Between June 1948 and May 1949 (323 days), Allied cargo planes delivered roughly 2.3 million tons of coal, food, and medicine across 277,500 flights to West Berlin.\n'
+          'Step 1: Compute average cargo per flight: 2,300,000 tons / 277,500 flights ≈ 8.29 tons per sortie.\n'
+          'Step 2: Compute average flights per day: 277,500 / 323 days ≈ 859 flights daily.\n'
+          'Historical takeaway: Continuous industrial airlift capability forced Stalin to lift the land blockade without firing a shot.\n\n'
+          'Example 2 (Cuban Missile Crisis Resolution Mechanics):\n'
+          'Examine the 13-day standoff of October 1962:\n'
+          'Step 1: US reconnaissance spotted SS-4 medium-range ballistic missiles under construction in Cuba.\n'
+          'Step 2: President Kennedy imposed a naval "quarantine" rather than immediate airstrikes to preserve diplomatic time.\n'
+          'Step 3: Secret back-channel talks exchanged a public US pledge not to invade Cuba (and a private commitment to withdraw US Jupiter missiles from Turkey) for Soviet dismantling of Cuban missiles.\n\n'
+          'Example 3 (Comparing Containment in Korea vs. Marshall Aid in Europe):\n'
+          'Step 1: The 1948 Marshall Plan invested over 13 billion dollars to rebuild Western European economies and undercut domestic communist parties.\n'
+          'Step 2: In Korea (1950-1953), military intervention by UN coalition forces restored the pre-war 38th Parallel armistice line.\n\n'
+          'COMMON MISTAKES TO AVOID\n'
+          '1. Confusing the 1948 Berlin Blockade with the 1961 Berlin Wall: the blockade closed western supply corridors in 1948, whereas the physical concrete wall went up in 1961 to halt East German emigration.\n'
+          '2. Assuming the USSR collapsed due to a single military battle: economic stagnation, Afghan war strain, and 1980s political reforms dissolved the union peacefully from within.\n'
+          '3. Thinking Cold War rivalry stayed confined to Europe: proxy conflicts spanned Asia, Latin America, Africa, and space exploration.\n\n'
+          'QUICK SUMMARY\n'
+          'From postwar containment and the Berlin Airlift through the 1962 Cuban Missile Crisis and 1970s detente, Cold War tensions persisted until 1989-1991 reforms toppled the Berlin Wall and dissolved the Soviet Union.',
     ),
   ];
 

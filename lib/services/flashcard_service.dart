@@ -208,6 +208,84 @@ class FlashcardService {
     }
   }
 
+  /// Migrates any guest flashcards stored under `guest_flashcards` into the
+  /// signed-in user's local storage (`user_flashcards_<userId>`), best-effort
+  /// upserts them to Supabase, and deletes `guest_flashcards`.
+  ///
+  /// Existing user cards win on id collisions so server/account data is never
+  /// overwritten by older guest seeds.
+  static Future<void> migrateGuestFlashcards(String userId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final guestRaw = prefs.getString(guestFlashcardsKey);
+    if (guestRaw == null || guestRaw.isEmpty) return;
+
+    List<Flashcard> guestCards = [];
+    try {
+      final decoded = jsonDecode(guestRaw) as List;
+      guestCards = decoded
+          .map(
+            (item) => Flashcard.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList();
+    } catch (e) {
+      debugPrint('Error decoding guest flashcards during migration: $e');
+      await prefs.remove(guestFlashcardsKey);
+      return;
+    }
+
+    if (guestCards.isEmpty) {
+      await prefs.remove(guestFlashcardsKey);
+      return;
+    }
+
+    final userKey = '$userFlashcardsPrefix$userId';
+    final userRaw = prefs.getString(userKey);
+    var userCards = <Flashcard>[];
+    if (userRaw != null && userRaw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(userRaw) as List;
+        userCards = decoded
+            .map(
+              (item) => Flashcard.fromJson(
+                Map<String, dynamic>.from(item as Map),
+              ),
+            )
+            .toList();
+      } catch (e) {
+        debugPrint('Error decoding user flashcards during migration: $e');
+      }
+    }
+
+    final byId = <String, Flashcard>{
+      for (final card in userCards) card.id: card,
+    };
+    final newlyAdded = <Flashcard>[];
+    for (final guestCard in guestCards) {
+      if (!byId.containsKey(guestCard.id)) {
+        byId[guestCard.id] = guestCard;
+        newlyAdded.add(guestCard);
+      }
+    }
+
+    final merged = byId.values.toList();
+    await _saveLocally(merged, userId);
+    await prefs.remove(guestFlashcardsKey);
+
+    if (newlyAdded.isNotEmpty &&
+        SupabaseService.instance.isInitialized &&
+        await NetworkService.isOnline()) {
+      try {
+        await SupabaseService.instance.client
+            .from('flashcards')
+            .upsert(newlyAdded.map((c) => c.toSupabaseRow(userId)).toList());
+      } catch (e) {
+        debugPrint('Guest flashcard migration remote sync skipped: $e');
+      }
+    }
+  }
+
   static Future<void> _saveLocally(List<Flashcard> cards, String? userId) async {
     final prefs = await SharedPreferences.getInstance();
     final key = _storageKey(userId);

@@ -25,7 +25,12 @@ Future<String> platformSaveMaterialFile(
     html.Url.revokeObjectUrl(url);
   } catch (_) {}
 
-  return 'your browser Downloads folder';
+  final verified = await platformMaterialFileExists(title, sanitizedFileName, null);
+  if (!verified) {
+    throw StateError('Failed to store offline copy in browser storage.');
+  }
+
+  return '';
 }
 
 Future<bool> platformMaterialFileExists(
@@ -86,5 +91,5 @@ Future<String?> platformGetSavedLocation(
   String sanitizedFileName,
   String? knownPath,
 ) async {
-  return 'your browser Downloads folder';
+  return null;
 }

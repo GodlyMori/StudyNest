@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:study_nest/data/seed_flashcards.dart';
 import 'package:study_nest/data/study_materials.dart';
 import 'package:study_nest/models/flashcard.dart';
+import 'package:study_nest/models/study_material.dart';
 import 'package:study_nest/screens/materials/flashcard_study_screen.dart';
 import 'package:study_nest/screens/materials/material_detail_screen.dart';
 import 'package:study_nest/services/flashcard_service.dart';
@@ -14,9 +15,9 @@ void main() {
   });
 
   group('Study Materials Expansion & Plain-Text Verification', () {
-    test('all 4 materials contain required sections, updated reading times, and original facts', () {
+    test('all 8 materials contain required sections, computed reading times, and original facts', () {
       final materials = StudyMaterialBank.getMaterials();
-      expect(materials.length, 4);
+      expect(materials.length, 8);
 
       final materialIds = materials.map((m) => m.id).toSet();
       expect(materialIds, containsAll([
@@ -24,6 +25,10 @@ void main() {
         'mat_cell_structure',
         'mat_ww2_timeline',
         'mat_calculus_integrals',
+        'mat_optics_waves',
+        'mat_physiology',
+        'mat_calculus_limits',
+        'mat_cold_war',
       ]));
 
       for (final m in materials) {
@@ -38,13 +43,16 @@ void main() {
         expect(m.content.contains('QUICK SUMMARY'), isTrue, reason: '${m.id} missing QUICK SUMMARY');
 
         // Verify substantial length (several hundred words)
-        final wordCount = m.content.split(RegExp(r'\s+')).length;
+        final wordCount = m.content.trim().split(RegExp(r'\s+')).length;
         expect(wordCount, greaterThan(250), reason: '${m.id} word count ($wordCount) is too short');
+
+        final expectedMin = StudyMaterial.computeReadingMinutes(m.content);
+        expect(m.meta, contains('• $expectedMin min •'));
       }
 
       // Check Derivatives Cheat Sheet
       final derivatives = StudyMaterialBank.getById('mat_derivatives')!;
-      expect(derivatives.meta, 'Maths • 15 min • Easy');
+      expect(derivatives.meta, StudyMaterial.buildMeta(category: 'Maths', content: derivatives.content, difficulty: 'Easy'));
       expect(derivatives.content.contains("Product rule: (uv)' = u'v + uv'"), isTrue);
       expect(derivatives.content.contains("Quotient rule: (u/v)' = (u'v - uv')/v²"), isTrue);
       expect(derivatives.content.contains("d/dx(c) = 0"), isTrue);
@@ -55,14 +63,14 @@ void main() {
 
       // Check Cell Structure Notes
       final cells = StudyMaterialBank.getById('mat_cell_structure')!;
-      expect(cells.meta, 'Science • 18 min • Medium');
+      expect(cells.meta, StudyMaterial.buildMeta(category: 'Science', content: cells.content, difficulty: 'Medium'));
       expect(cells.content.contains('Nucleus (houses DNA)'), isTrue);
       expect(cells.content.contains('Mitochondria (ATP production)'), isTrue);
       expect(cells.content.contains('Ribosomes (protein synthesis)'), isTrue);
 
       // Check WW2 Timeline
       final ww2 = StudyMaterialBank.getById('mat_ww2_timeline')!;
-      expect(ww2.meta, 'History • 16 min • Easy');
+      expect(ww2.meta, StudyMaterial.buildMeta(category: 'History', content: ww2.content, difficulty: 'Easy'));
       expect(ww2.content.contains('1939: Outbreak of war with Poland invasion'), isTrue);
       expect(ww2.content.contains('1941: Pearl Harbor'), isTrue);
       expect(ww2.content.contains('1944: D-Day Normandy landings'), isTrue);
@@ -70,7 +78,7 @@ void main() {
 
       // Check Calculus Integrals
       final integrals = StudyMaterialBank.getById('mat_calculus_integrals')!;
-      expect(integrals.meta, 'Maths • 20 min • Hard');
+      expect(integrals.meta, StudyMaterial.buildMeta(category: 'Maths', content: integrals.content, difficulty: 'Hard'));
       expect(integrals.content.contains('Integration formulas for trigonometric, exponential, and polynomial functions'), isTrue);
       // Arithmetic check in worked examples
       expect(integrals.content.contains('24 - 4 = 20'), isTrue);
@@ -87,7 +95,7 @@ void main() {
   group('Seed Flashcards Integrity & Seeding Mechanics', () {
     test('every material has 5-8 seed cards with real question fronts and concise answers', () {
       final allSeeds = SeedFlashcards.defaultSeedFlashcards;
-      expect(allSeeds.length, inInclusiveRange(20, 32));
+      expect(allSeeds.length, 56);
 
       final byMaterial = <String, List<Flashcard>>{};
       for (final card in allSeeds) {
@@ -105,9 +113,18 @@ void main() {
         expect(card.back.trim().length, greaterThanOrEqualTo(5));
       }
 
-      // 4 materials each having 5-8 cards
-      expect(byMaterial.keys.length, 4);
-      for (final id in ['mat_derivatives', 'mat_cell_structure', 'mat_ww2_timeline', 'mat_calculus_integrals']) {
+      // 8 materials each having 5-8 cards
+      expect(byMaterial.keys.length, 8);
+      for (final id in [
+        'mat_derivatives',
+        'mat_cell_structure',
+        'mat_ww2_timeline',
+        'mat_calculus_integrals',
+        'mat_optics_waves',
+        'mat_physiology',
+        'mat_calculus_limits',
+        'mat_cold_war',
+      ]) {
         expect(byMaterial[id]!.length, inInclusiveRange(5, 8), reason: '$id should have 5-8 cards');
       }
     });
@@ -120,12 +137,12 @@ void main() {
       // First seed
       await FlashcardService.ensureSeeded();
       final afterFirst = await FlashcardService.getAllFlashcards();
-      expect(afterFirst.length, 28);
+      expect(afterFirst.length, 56);
 
       // Second seed
       await FlashcardService.ensureSeeded();
       final afterSecond = await FlashcardService.getAllFlashcards();
-      expect(afterSecond.length, 28);
+      expect(afterSecond.length, 56);
     });
 
     test('seeding preserves user-made flashcards and does not wipe them', () async {
@@ -149,7 +166,7 @@ void main() {
       // Seed flashcards
       await FlashcardService.ensureSeeded();
       final afterSeed = await FlashcardService.getAllFlashcards();
-      expect(afterSeed.length, 29); // 28 seeded + 1 user card
+      expect(afterSeed.length, 57); // 56 seeded + 1 user card
 
       final userCard = afterSeed.firstWhere((c) => c.id == 'user_card_my_custom_formula');
       expect(userCard.front, 'What is my custom calculus mnemonic?');

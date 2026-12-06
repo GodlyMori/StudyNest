@@ -5,6 +5,7 @@ import '../../constants/app_assets.dart';
 import '../../services/network_service.dart';
 import '../../services/supabase_service.dart';
 import '../../services/attempt_sync_service.dart';
+import '../../services/flashcard_service.dart';
 import '../../services/mastery_service.dart';
 import '../../utils/auth_validators.dart';
 import '../common/no_connection_screen.dart';
@@ -71,6 +72,10 @@ class _LoginScreenState extends State<LoginScreen> {
           email: email,
           password: password,
         );
+        final uid = SupabaseService.instance.currentUser?.id;
+        if (uid != null) {
+          await FlashcardService.migrateGuestFlashcards(uid);
+        }
         await AttemptSyncService.logger.syncOutbox();
         await MasteryService.loadOrRebuildMasteries();
       } else {

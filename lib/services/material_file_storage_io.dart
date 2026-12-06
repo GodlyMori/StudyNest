@@ -70,9 +70,6 @@ Future<bool> platformMaterialFileExists(
   String sanitizedFileName,
   String? knownPath,
 ) async {
-  if (knownPath == 'your browser Downloads folder') {
-    return true;
-  }
   if (knownPath != null && knownPath.isNotEmpty) {
     final file = File(knownPath);
     if (file.existsSync()) {
@@ -90,9 +87,6 @@ Future<String?> platformReadMaterialFile(
   String sanitizedFileName,
   String? knownPath,
 ) async {
-  if (knownPath == 'your browser Downloads folder') {
-    return null;
-  }
   if (knownPath != null && knownPath.isNotEmpty) {
     final file = File(knownPath);
     if (file.existsSync()) {
@@ -154,9 +148,6 @@ Future<String?> platformGetSavedLocation(
   String sanitizedFileName,
   String? knownPath,
 ) async {
-  if (knownPath == 'your browser Downloads folder') {
-    return 'your browser Downloads folder';
-  }
   if (knownPath != null && knownPath.isNotEmpty) {
     final file = File(knownPath);
     if (file.existsSync()) {

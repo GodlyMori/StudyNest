@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -167,8 +166,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final downloadButtons = find.byTooltip('Download offline');
-      expect(downloadButtons, findsNWidgets(4));
+      final downloadButtons = find.byTooltip('Save for offline');
+      expect(downloadButtons, findsNWidgets(8));
 
       await tester.tap(downloadButtons.first);
       await tester.pump(); // Start animation
@@ -176,18 +175,18 @@ void main() {
 
       final location = await MaterialDownloadService.getSavedLocation('mat_derivatives');
       expect(location, isNotNull);
-      expect(find.text('Downloaded • Saved to $location'), findsOneWidget);
+      expect(find.text('Saved for offline • Saved to $location'), findsOneWidget);
 
       await tester.pumpAndSettle(); // Settle SnackBar
     });
   });
 
   group('Web Download Path & Test Double Tests', () {
-    test('Web download test double: returns browser Downloads folder and retains offline content', () async {
+    test('Web download test double: omits fake folder name and retains offline content', () async {
       final mockWebStorage = <String, String>{};
       String webSave(String title, String sanitizedFileName, String content) {
         mockWebStorage[sanitizedFileName] = content;
-        return 'your browser Downloads folder';
+        return '';
       }
 
       bool webExists(String sanitizedFileName) => mockWebStorage.containsKey(sanitizedFileName);
@@ -210,7 +209,7 @@ void main() {
         fileName,
         MaterialDownloadService.formatMaterialFileText(testMat),
       );
-      expect(location, equals('your browser Downloads folder'));
+      expect(location, isEmpty);
       expect(webExists(fileName), isTrue);
 
       final readBack = webRead(fileName);
@@ -228,8 +227,7 @@ void main() {
       expect(webExists(fileName), isFalse);
     });
 
-    testWidgets('Detail screen displays "Saved to your browser Downloads folder" when saved location is web', (WidgetTester tester) async {
-      final prefs = await SharedPreferences.getInstance();
+    testWidgets('IO download omits stale web Downloads label when file exists and displays Saved for offline', (WidgetTester tester) async {
       const testMat = StudyMaterial(
         id: 'mat_cell_structure',
         title: 'Cell Structure & Organelles',
@@ -238,10 +236,7 @@ void main() {
         content: 'Mitochondria: Powerhouse of the cell',
       );
 
-      await prefs.setStringList('downloaded_material_ids', [testMat.id]);
-      await prefs.setString('offline_material_path_${testMat.id}', 'your browser Downloads folder');
-      await prefs.setString('offline_material_title_${testMat.id}', testMat.title);
-      await prefs.setString('offline_material_${testMat.id}', jsonEncode(testMat.toJson()));
+      await MaterialDownloadService.downloadMaterial(testMat);
 
       await tester.pumpWidget(
         const MaterialApp(
@@ -250,8 +245,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Loaded from local copy. Available without wifi.'), findsOneWidget);
-      expect(find.text('Saved to your browser Downloads folder'), findsOneWidget);
+      expect(find.text('Saved for offline'), findsOneWidget);
+      expect(find.textContaining('your browser Downloads folder'), findsNothing);
     });
   });
 }

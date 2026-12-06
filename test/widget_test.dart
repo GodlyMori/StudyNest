@@ -374,13 +374,14 @@ void main() {
     expect(find.byType(BottomSheet), findsNothing);
 
     // Verify Title, Meta, and Full content are displayed
+    final derivatives = StudyMaterialBank.getById('mat_derivatives')!;
     expect(find.text('Material Details'), findsOneWidget);
     expect(find.text('Derivatives Cheat Sheet'), findsOneWidget);
-    expect(find.text('Maths • 15 min • Easy'), findsOneWidget);
+    expect(find.text(derivatives.meta), findsOneWidget);
     expect(find.textContaining('Product rule: (uv)\' = u\'v + uv\''), findsOneWidget);
   });
 
-  testWidgets('Downloading Derivatives Cheat Sheet persists it, changes status to Downloaded, and leaves other 3 with Needs Internet (no hardcoded Offline)', (WidgetTester tester) async {
+  testWidgets('Saving Derivatives Cheat Sheet persists it, changes status to Saved for offline, and leaves other 7 with Not saved', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
     await MaterialDownloadService.clearAll();
 
@@ -391,14 +392,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Initially, no material has an "Offline" badge; all 4 show "Needs Internet"
+    // Initially, all 8 bundled materials show "Not saved" (never "Needs Internet" or fake "Offline")
     expect(find.text('Offline'), findsNothing);
-    expect(find.text('Needs Internet'), findsNWidgets(4));
-    expect(find.text('Downloaded'), findsNothing);
+    expect(find.text('Needs Internet'), findsNothing);
+    expect(find.text('Not saved'), findsNWidgets(8));
+    expect(find.text('Saved for offline'), findsNothing);
 
-    // Download Derivatives Cheat Sheet directly from its list item action
-    final downloadButtons = find.byTooltip('Download offline');
-    expect(downloadButtons, findsNWidgets(4));
+    // Save Derivatives Cheat Sheet directly from its list item action
+    final downloadButtons = find.byTooltip('Save for offline');
+    expect(downloadButtons, findsNWidgets(8));
     await tester.tap(downloadButtons.first);
     await tester.pumpAndSettle();
 
@@ -406,13 +408,14 @@ void main() {
     final isDownloaded = await MaterialDownloadService.isDownloaded('mat_derivatives');
     expect(isDownloaded, true);
 
-    // Check UI: Derivatives Cheat Sheet now has "Downloaded" badge, the others still show "Needs Internet"
-    expect(find.text('Downloaded'), findsOneWidget);
-    expect(find.text('Needs Internet'), findsNWidgets(3));
+    // Check UI: Derivatives Cheat Sheet now has "Saved for offline" badge, the others show "Not saved"
+    expect(find.text('Saved for offline'), findsOneWidget);
+    expect(find.text('Not saved'), findsNWidgets(7));
     expect(find.text('Offline'), findsNothing);
+    expect(find.text('Needs Internet'), findsNothing);
   });
 
-  testWidgets('A downloaded cheat sheet opens from local copy with network/wifi off', (WidgetTester tester) async {
+  testWidgets('Bundled and saved materials remain readable with network/wifi off', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
     await MaterialDownloadService.clearAll();
 
@@ -433,10 +436,11 @@ void main() {
 
     // Content is successfully read from local offline storage
     expect(find.text('Derivatives Cheat Sheet'), findsOneWidget);
+    expect(find.text('Saved for offline'), findsOneWidget);
     expect(find.text('Loaded from local copy. Available without wifi.'), findsOneWidget);
     expect(find.textContaining('Product rule: (uv)\' = u\'v + uv\''), findsOneWidget);
 
-    // 4. In contrast, opening an un-downloaded material with wifi off displays internet required notice
+    // 4. Opening an un-downloaded bundled material with wifi off ALSO renders full content honestly
     final cellMat = StudyMaterialBank.getById('mat_cell_structure')!;
     await tester.pumpWidget(
       MaterialApp(
@@ -445,8 +449,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Internet Connection Required'), findsOneWidget);
-    expect(find.textContaining('This material has not been downloaded for offline reading'), findsOneWidget);
+    expect(find.text('Internet Connection Required'), findsNothing);
+    expect(find.text('Not saved'), findsOneWidget);
+    expect(find.textContaining('Nucleus: Houses genomic DNA'), findsOneWidget);
 
     // Reset mock
     NetworkService.mockIsOnline = null;

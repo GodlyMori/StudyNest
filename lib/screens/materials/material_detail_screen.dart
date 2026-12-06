@@ -3,7 +3,6 @@ import '../../constants/app_colors.dart';
 import '../../models/study_material.dart';
 import '../../services/flashcard_service.dart';
 import '../../services/material_download_service.dart';
-import '../../services/network_service.dart';
 import 'flashcard_study_screen.dart';
 import 'make_flashcards_screen.dart';
 
@@ -22,7 +21,6 @@ class MaterialDetailScreen extends StatefulWidget {
 class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
   bool _isDownloaded = false;
   bool _isLoading = true;
-  bool _isOnline = true;
   StudyMaterial? _localMaterial;
   String? _savedLocation;
   int _cardCount = 0;
@@ -43,7 +41,6 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
 
   Future<void> _loadStatus() async {
     final downloaded = await MaterialDownloadService.isDownloaded(widget.material.id);
-    final online = await NetworkService.isOnline();
     StudyMaterial? local;
     String? location;
     if (downloaded) {
@@ -58,7 +55,6 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
     if (mounted) {
       setState(() {
         _isDownloaded = downloaded;
-        _isOnline = online;
         _localMaterial = local;
         _savedLocation = location;
         _cardCount = cards.length;
@@ -85,8 +81,16 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
       widget.material.id,
       seedIfNeeded: true,
     );
-    if (cards.isEmpty) return;
     if (!mounted) return;
+    if (cards.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No flashcards available yet. Tap Make Flashcards to create some.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -128,7 +132,7 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
         final locationMsg = location != null && location.isNotEmpty ? ' • Saved to $location' : '';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Downloaded$locationMsg'),
+            content: Text('Saved for offline$locationMsg'),
             duration: const Duration(seconds: 3),
             backgroundColor: AppColors.success,
           ),
@@ -148,11 +152,9 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
       );
     }
 
-    // Material to display: prioritize the local copy when downloaded
+    // Material to display: prioritize the local copy when downloaded;
+    // bundled materials always remain readable online and offline.
     final activeMaterial = _localMaterial ?? widget.material;
-
-    // If offline and NOT downloaded, indicate that internet is needed
-    final bool cannotDisplayContent = !_isOnline && !_isDownloaded;
 
     return Scaffold(
       backgroundColor: context.scaffoldBackgroundColor,
@@ -185,9 +187,7 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
         ],
       ),
       body: SafeArea(
-        child: cannotDisplayContent
-            ? _buildOfflineNoContentState()
-            : SingleChildScrollView(
+        child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -236,7 +236,7 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
                                     Icon(
                                       _isDownloaded
                                           ? Icons.offline_pin_rounded
-                                          : Icons.wifi,
+                                          : Icons.menu_book_rounded,
                                       size: 14,
                                       color: _isDownloaded
                                           ? AppColors.success
@@ -244,7 +244,7 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      _isDownloaded ? 'Downloaded' : 'Needs Internet',
+                                      _isDownloaded ? 'Saved for offline' : 'Not saved',
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
@@ -281,8 +281,8 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
                               ),
                               label: Text(
                                 _isDownloaded
-                                    ? 'Downloaded • Save offline'
-                                    : 'Download for Offline Reading',
+                                    ? 'Saved for offline • Tap to remove'
+                                    : 'Save for Offline Reading',
                               ),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: _isDownloaded
@@ -321,30 +321,28 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
                                   ),
                                 ),
                               ),
-                              if (_cardCount > 0) ...[
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Semantics(
-                                    button: true,
-                                    label: 'Study Flashcards',
-                                    child: ElevatedButton.icon(
-                                      key: const Key('study_flashcards_button'),
-                                      onPressed: _openStudyFlashcards,
-                                      icon: const Icon(Icons.school_outlined, size: 18),
-                                      label: Text('Study ($_cardCount)'),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: AppColors.primary,
-                                        foregroundColor: Colors.white,
-                                        padding: const EdgeInsets.symmetric(vertical: 12),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(12),
-                                        ),
-                                        elevation: 0,
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Semantics(
+                                  button: true,
+                                  label: 'Study Flashcards',
+                                  child: ElevatedButton.icon(
+                                    key: const Key('study_flashcards_button'),
+                                    onPressed: _openStudyFlashcards,
+                                    icon: const Icon(Icons.school_outlined, size: 18),
+                                    label: Text('Study ($_cardCount)'),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppColors.primary,
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(vertical: 12),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
                                       ),
+                                      elevation: 0,
                                     ),
                                   ),
                                 ),
-                              ],
+                              ),
                             ],
                           ),
                         ],
@@ -442,69 +440,6 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
                   ],
                 ),
               ),
-      ),
-    );
-  }
-
-  Widget _buildOfflineNoContentState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: AppColors.border.withOpacity(0.3),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.wifi_off_rounded,
-                size: 48,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Internet Connection Required',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textDark,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'This material has not been downloaded for offline reading. Please connect to the internet to view or download it.',
-              style: TextStyle(
-                fontSize: 14,
-                color: AppColors.textSecondary,
-                height: 1.4,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  _isLoading = true;
-                });
-                _loadStatus();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              ),
-              child: const Text('Try Again'),
-            ),
-          ],
-        ),
       ),
     );
   }

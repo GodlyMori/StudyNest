@@ -84,8 +84,29 @@ class MaterialDownloadService {
     return true;
   }
 
-  /// Download and persist a material to a real file on disk (or browser Downloads on web)
+  /// Save and verify a local offline copy (plus browser .txt export on web).
   static Future<void> downloadMaterial(StudyMaterial material) async {
+    final sanitizedFileName = sanitizeFileName(material.title);
+    final fileContent = formatMaterialFileText(material);
+
+    final savedLocation = await platformSaveMaterialFile(
+      material.title,
+      sanitizedFileName,
+      fileContent,
+    );
+
+    final knownPath = savedLocation.isEmpty ? null : savedLocation;
+    final verified = await platformMaterialFileExists(
+      material.title,
+      sanitizedFileName,
+      knownPath,
+    );
+    if (!verified) {
+      throw StateError(
+        'Offline copy verification failed for ${material.id}.',
+      );
+    }
+
     final prefs = await SharedPreferences.getInstance();
     final ids = prefs.getStringList(_idsKey) ?? [];
     if (!ids.contains(material.id)) {
@@ -93,18 +114,11 @@ class MaterialDownloadService {
       await prefs.setStringList(_idsKey, ids);
     }
 
-    final sanitizedFileName = sanitizeFileName(material.title);
-    final fileContent = formatMaterialFileText(material);
-
-    // Save to real file on disk or trigger web download
-    final savedLocation = await platformSaveMaterialFile(
-      material.title,
-      sanitizedFileName,
-      fileContent,
-    );
-
-    // Persist file path, title, and metadata index
-    await prefs.setString('$_filePathPrefix${material.id}', savedLocation);
+    if (knownPath != null) {
+      await prefs.setString('$_filePathPrefix${material.id}', knownPath);
+    } else {
+      await prefs.remove('$_filePathPrefix${material.id}');
+    }
     await prefs.setString('$_materialTitlePrefix${material.id}', material.title);
     await prefs.setString(
       '$_materialPrefix${material.id}',

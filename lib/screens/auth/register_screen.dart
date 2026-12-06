@@ -5,6 +5,7 @@ import '../../services/supabase_service.dart';
 import '../../services/guest_score_service.dart';
 import '../../services/attempt_sync_service.dart';
 import '../../services/mastery_service.dart';
+import '../../services/flashcard_service.dart';
 import '../../services/xp_service.dart';
 import '../../utils/auth_validators.dart';
 import 'login_screen.dart';
@@ -96,6 +97,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           migratedAttempts,
         );
         await XpService.migrateGuestXp(user.id);
+        await FlashcardService.migrateGuestFlashcards(user.id);
       } else {
         // If Supabase not yet configured, throw informative error
         throw const AuthException('Supabase project is not initialized. Please connect your project.');
