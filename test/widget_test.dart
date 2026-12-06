@@ -56,7 +56,7 @@ void main() {
     await tester.pumpWidget(const StudyNestApp());
     await tester.pumpAndSettle();
 
-    final guestButton = find.widgetWithText(ElevatedButton, 'Continue as Guest');
+    final guestButton = find.widgetWithText(ElevatedButton, 'Continue as guest');
     expect(guestButton, findsOneWidget);
 
     await tester.ensureVisible(guestButton);
@@ -64,7 +64,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Save your progress?'), findsOneWidget);
-    expect(find.text('Create Account'), findsOneWidget);
+    expect(find.text('Create account'), findsWidgets);
   });
 
   testWidgets('Logging in with empty password shows Figma frame 36 error state', (WidgetTester tester) async {
@@ -235,7 +235,7 @@ void main() {
     expect(find.textContaining('Using the power rule'), findsOneWidget);
 
     // Next question button becomes active
-    expect(find.text('Next question →'), findsOneWidget);
+    expect(find.text('Next question'), findsOneWidget);
   });
 
   testWidgets('Recommendations Hub screen is reachable and Start Plan navigates to Materials', (WidgetTester tester) async {

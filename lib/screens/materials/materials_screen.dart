@@ -6,6 +6,7 @@ import '../../models/study_material.dart';
 import '../../services/material_download_service.dart';
 import '../../services/recommendation_engine.dart';
 import '../../widgets/empty_state_view.dart';
+import '../../widgets/study_components.dart';
 import '../owl_chat/owl_chat_screen.dart';
 import 'material_detail_screen.dart';
 
@@ -317,14 +318,16 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
   }
 
   Widget _buildFocusedPlanBanner(BuildContext context) {
+    final c = context.colors;
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: context.isDark ? AppColors.surfaceDark : const Color(0xFFEFF6FF),
-        borderRadius: BorderRadius.circular(16),
+        color: context.isDark ? c.surface : c.amberTint,
+        borderRadius: BorderRadius.circular(AppRadii.card),
         border: Border.all(
-          color: context.isDark ? AppColors.accent.withOpacity(0.3) : const Color(0xFFBFDBFE),
+          color: c.amber.withOpacity(0.35),
+          width: AppBorders.hairline,
         ),
       ),
       child: Row(
@@ -333,13 +336,13 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: AppColors.accent.withOpacity(0.2),
+              color: c.amber.withOpacity(0.2),
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.auto_awesome,
               size: 18,
-              color: AppColors.accent,
+              color: c.amber,
             ),
           ),
           const SizedBox(width: 12),
@@ -354,18 +357,17 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
                               widget.recommendations!.isEmpty)
                       ? 'Showing materials for ${widget.initialTopic!.trim()}'
                       : 'Showing materials for your weakest topics',
-                  style: TextStyle(
-                    fontSize: 13,
+                  style: context.textStyles.bodySmall?.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: context.textColor,
+                    color: c.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 2),
-                const Text(
+                Text(
                   'Ranked by your latest quiz recommendations',
-                  style: TextStyle(
+                  style: context.textStyles.bodySmall?.copyWith(
                     fontSize: 11,
-                    color: AppColors.textSecondary,
+                    color: c.textSecondary,
                   ),
                 ),
               ],
@@ -378,7 +380,7 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              foregroundColor: AppColors.accent,
+              foregroundColor: c.amberDark,
             ),
             onPressed: () {
               setState(() {
@@ -412,11 +414,15 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
       return matchesCategory && matchesSearch;
     }).toList();
 
+    final c = context.colors;
     return Scaffold(
-      backgroundColor: context.scaffoldBackgroundColor,
+      backgroundColor: c.scaffoldBackground,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+        child: StudyPageBody(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.pageGutter,
+            vertical: AppSpacing.md,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -424,30 +430,34 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (Navigator.canPop(context)) ...[
-                        Semantics(
-                          button: true,
-                          label: 'Back',
-                          child: IconButton(
-                            tooltip: 'Back',
-                            icon: Icon(Icons.arrow_back, color: context.textColor),
-                            onPressed: () => Navigator.pop(context),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        if (Navigator.canPop(context)) ...[
+                          Semantics(
+                            button: true,
+                            label: 'Back',
+                            child: IconButton(
+                              tooltip: 'Back',
+                              icon: Icon(Icons.arrow_back, color: context.textColor),
+                              onPressed: () => Navigator.pop(context),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                        Expanded(
+                          child: Text(
+                            'Study Materials',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              color: context.textColor,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 4),
                       ],
-                      Text(
-                        'Study Materials',
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                          color: context.textColor,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                   Semantics(
                     button: true,
@@ -662,11 +672,14 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
                           borderRadius: BorderRadius.circular(16),
                           onTap: () => _openMaterialDetail(material),
                           child: Container(
-                            height: 84,
-                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                            constraints: const BoxConstraints(minHeight: 84),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 12,
+                            ),
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: context.borderColor),
+                              borderRadius: BorderRadius.circular(AppRadii.card),
+                              border: Border.all(color: c.border, width: AppBorders.hairline),
                             ),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -706,8 +719,8 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
                                         color: isDownloaded
-                                            ? AppColors.success
-                                            : AppColors.textSecondary,
+                                            ? c.emeraldText
+                                            : c.textSecondary,
                                       ),
                                     ),
                                     const SizedBox(width: 8),
@@ -721,8 +734,8 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
                                             : Icons.download_outlined,
                                         size: 20,
                                         color: isDownloaded
-                                            ? AppColors.success
-                                            : AppColors.textSecondary,
+                                            ? c.emerald
+                                            : c.textSecondary,
                                       ),
                                       onPressed: () => _toggleDownload(material),
                                     ),

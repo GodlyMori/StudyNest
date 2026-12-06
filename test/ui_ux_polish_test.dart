@@ -269,7 +269,7 @@ void main() {
       expect(tester.widget<OutlinedButton>(hintFinder).onPressed, isNull);
 
       // Advancing re-enables Hint
-      final nextBtn = find.text('Next question →');
+      final nextBtn = find.text('Next question');
       await tester.ensureVisible(nextBtn);
       await tester.pumpAndSettle();
       await tester.tap(nextBtn);

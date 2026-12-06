@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_assets.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/study_components.dart';
 import '../../models/question_review_item.dart';
 import '../../models/topic_mastery_movement.dart';
 import '../../services/mastery_service.dart';
@@ -106,6 +108,8 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final textStyles = context.textStyles;
     final focusSet = widget.focusTopics.toSet();
     final exclusiveStrong = widget.strongTopics
         .where((t) => !focusSet.contains(t))
@@ -114,11 +118,11 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
     final exclusiveFocus = focusSet.toList();
 
     return Scaffold(
-      backgroundColor: context.scaffoldBackgroundColor,
+      backgroundColor: c.scaffoldBackground,
       appBar: AppBar(
         leading: IconButton(
           tooltip: 'Back',
-          icon: Icon(Icons.arrow_back, color: context.textColor),
+          icon: Icon(Icons.arrow_back, color: c.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
@@ -135,8 +139,11 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
         ],
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
+        child: StudyPageBody(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.pageGutter,
+            vertical: AppSpacing.sm,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -145,32 +152,23 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                     ? 'Diagnostic complete — your starting level'
                     : 'Your Results',
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: textStyles.titleLarge?.copyWith(
                   fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: context.textColor,
+                  color: c.textPrimary,
                 ),
               ),
 
               if (widget.isDiagnostic && _subjectMasteries.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                  decoration: BoxDecoration(
-                    color: context.cardColor,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: context.borderColor),
-                  ),
+                const SizedBox(height: AppSpacing.md),
+                StudyCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Starting Level by Subject',
-                        style: TextStyle(
-                          fontSize: 15,
+                        style: textStyles.titleMedium?.copyWith(
                           fontWeight: FontWeight.bold,
-                          color: context.textColor,
+                          color: c.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -182,18 +180,20 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                             children: [
                               Text(
                                 entry.key,
-                                style: TextStyle(
+                                style: textStyles.bodyLarge?.copyWith(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
-                                  color: context.textColor,
+                                  color: c.textPrimary,
                                 ),
                               ),
                               Text(
                                 '${entry.value}%',
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.accentDark,
+                                style: AppTextStyles.tabular(
+                                  textStyles.bodyLarge!.copyWith(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: c.amberDark,
+                                  ),
                                 ),
                               ),
                             ],
@@ -205,7 +205,7 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                 ),
               ],
 
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.lg),
 
               // Proportional circular score ring
               SizedBox(
@@ -219,8 +219,8 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                       size: const Size(120, 120),
                       painter: ScoreArcPainter(
                         fraction: widget.score.clamp(0, 100) / 100.0,
-                        trackColor: context.borderColor,
-                        progressColor: AppColors.accent,
+                        trackColor: c.border,
+                        progressColor: c.amber,
                       ),
                     ),
                     Column(
@@ -228,18 +228,20 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                       children: [
                         Text(
                           '${widget.score}%',
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                            color: context.textColor,
+                          style: AppTextStyles.tabular(
+                            textStyles.displayLarge!.copyWith(
+                              fontSize: 28,
+                              color: c.textPrimary,
+                              height: 1.1,
+                            ),
                           ),
                         ),
                         Text(
                           widget.grade,
-                          style: const TextStyle(
+                          style: textStyles.bodySmall?.copyWith(
                             fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.textSecondary,
+                            height: 1.2,
+                            color: c.textSecondary,
                           ),
                         ),
                       ],
@@ -248,24 +250,30 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                 ),
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.lg),
 
-              // Strengths & Focus (Mutually exclusive)
-              Text(
-                'Strengths • ${exclusiveStrong.isNotEmpty ? exclusiveStrong.join(', ') : 'None yet'}',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: context.textColor,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Focus • ${exclusiveFocus.isNotEmpty ? exclusiveFocus.join(', ') : 'None yet'}',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.error,
+              // Strengths & Focus (Mutually exclusive, left-aligned)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Strengths: ${exclusiveStrong.isNotEmpty ? exclusiveStrong.join(', ') : 'None yet'}',
+                      style: textStyles.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Focus: ${exclusiveFocus.isNotEmpty ? exclusiveFocus.join(', ') : 'None yet'}',
+                      style: textStyles.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: c.error,
+                      ),
+                    ),
+                  ],
                 ),
               ),
 
@@ -447,12 +455,11 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                             ),
                           );
                         },
-                        child: const Text(
-                          'Start plan →',
-                          style: TextStyle(
-                            fontSize: 13,
+                        child: Text(
+                          'Start plan',
+                          style: textStyles.bodySmall?.copyWith(
                             fontWeight: FontWeight.bold,
-                            color: AppColors.accent,
+                            color: c.amber,
                           ),
                         ),
                       ),
@@ -515,11 +522,11 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                     child: _buildRecommendationItem(
                       context,
                       title: '${item.subject} — ${item.topic}',
-                      subtitle: '${item.priority} • ${item.timeEstimate}',
+                      subtitle: '${item.priority}, ${item.timeEstimate}',
                       actionLabel: 'Retake',
                       actionColor: item.priority == 'High priority'
-                          ? AppColors.error
-                          : AppColors.success,
+                          ? c.error
+                          : c.emeraldText,
                       subject: item.subject,
                       topic: item.topic,
                     ),
@@ -529,22 +536,19 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
                 Container(
                   key: const Key('results_recommendations_empty'),
                   width: double.infinity,
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(AppSpacing.md),
                   decoration: BoxDecoration(
-                    color: context.cardColor,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: context.borderColor),
+                    color: c.surface,
+                    borderRadius: BorderRadius.circular(AppRadii.card),
+                    border: Border.all(color: c.border, width: AppBorders.hairline),
                   ),
-                  child: const Text(
+                  child: Text(
                     'No recommendations yet. Complete a quiz to get personalized review topics.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textSecondary,
-                    ),
+                    style: textStyles.bodySmall?.copyWith(color: c.textSecondary),
                   ),
                 ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.lg),
             ],
           ),
         ),

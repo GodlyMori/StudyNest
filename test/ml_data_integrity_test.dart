@@ -395,7 +395,7 @@ void main() {
         await tester.tap(find.text('2x'));
         await tester.pumpAndSettle();
 
-        final finishBtn = find.text('Finish Quiz →');
+        final finishBtn = find.text('Finish quiz');
         await tester.ensureVisible(finishBtn);
         await tester.tap(finishBtn);
         await tester.pumpAndSettle();

@@ -608,7 +608,7 @@ void main() {
       await tester.tap(find.text('Back'));
       await tester.pumpAndSettle();
 
-      final getStartedBtn = find.text('Get Started');
+      final getStartedBtn = find.text('Create account');
       await tester.ensureVisible(getStartedBtn);
       await tester.tap(getStartedBtn);
       await tester.pumpAndSettle();

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_assets.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/study_components.dart';
 import '../../data/quiz_questions.dart';
 import '../../ml/bkt_mastery.dart';
 import '../../services/mastery_service.dart';
@@ -116,11 +118,15 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
       }
     }
 
+    final c = context.colors;
     return Scaffold(
-      backgroundColor: context.scaffoldBackgroundColor,
+      backgroundColor: c.scaffoldBackground,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+        child: StudyPageBody(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.pageGutter,
+            vertical: AppSpacing.md,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -203,8 +209,12 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: AppColors.backgroundDark,
-                      borderRadius: BorderRadius.circular(18),
+                      color: AppColors.navy,
+                      borderRadius: BorderRadius.circular(AppRadii.card),
+                      border: Border.all(
+                        color: AppColors.borderDark,
+                        width: AppBorders.hairline,
+                      ),
                     ),
                     child: const Row(
                       children: [
@@ -264,9 +274,9 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: context.cardColor,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: context.borderColor),
+                      color: c.surface,
+                      borderRadius: BorderRadius.circular(AppRadii.card),
+                      border: Border.all(color: c.border, width: AppBorders.hairline),
                     ),
                     child: Row(
                       children: [
@@ -327,9 +337,12 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
                   margin: const EdgeInsets.only(bottom: 16),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
-                    color: AppColors.accentLight,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.accent.withOpacity(0.4)),
+                    color: c.amberTint,
+                    borderRadius: BorderRadius.circular(AppRadii.card),
+                    border: Border.all(
+                      color: c.amber.withOpacity(0.4),
+                      width: AppBorders.hairline,
+                    ),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -337,10 +350,9 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
                       Expanded(
                         child: Text(
                           'Showing topic: $rawTopic',
-                          style: const TextStyle(
-                            fontSize: 13,
+                          style: context.textStyles.bodySmall?.copyWith(
                             fontWeight: FontWeight.bold,
-                            color: AppColors.textDark,
+                            color: c.textPrimary,
                           ),
                         ),
                       ),
@@ -353,11 +365,11 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
                           minimumSize: Size.zero,
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         ),
-                        child: const Text(
+                        child: Text(
                           'Show all',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: AppColors.accentDark,
+                            color: c.amberDark,
                           ),
                         ),
                       ),
@@ -371,7 +383,7 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
                   context,
                   title: 'Mathematics',
                   icon: Icons.calculate_outlined,
-                  color: const Color(0xFFF59E0B),
+                  color: c.amber,
                   topics: mathTopics,
                 ),
                 const SizedBox(height: 20),
@@ -382,7 +394,7 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
                   context,
                   title: 'Sciences',
                   icon: Icons.science_outlined,
-                  color: const Color(0xFF10B981),
+                  color: c.emerald,
                   topics: scienceTopics,
                 ),
                 const SizedBox(height: 20),
@@ -393,7 +405,7 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
                   context,
                   title: 'Humanities & History',
                   icon: Icons.history_edu_outlined,
-                  color: const Color(0xFF6366F1),
+                  color: c.textPrimary,
                   topics: historyTopics,
                 ),
                 const SizedBox(height: 24),
@@ -412,6 +424,7 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
     required Color color,
     required List<({String subject, String topic, int questionCount, String difficultyLabel})> topics,
   }) {
+    final c = context.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -419,12 +432,15 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
           children: [
             Icon(icon, size: 20, color: color),
             const SizedBox(width: 8),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.bold,
-                color: context.textColor,
+            Expanded(
+              child: Text(
+                title,
+                overflow: TextOverflow.ellipsis,
+                style: context.textStyles.titleMedium?.copyWith(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: c.textPrimary,
+                ),
               ),
             ),
           ],
@@ -440,11 +456,11 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
               button: true,
               label: 'Start $displayName quiz',
               child: Material(
-                color: context.cardColor,
-                borderRadius: BorderRadius.circular(16),
+                color: c.surface,
+                borderRadius: BorderRadius.circular(AppRadii.card),
                 child: InkWell(
                   key: Key('topic_quiz_row_${entry.subject}_${entry.topic}'),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppRadii.card),
                   onTap: () {
                     Navigator.push(
                       context,
@@ -458,12 +474,12 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
+                      horizontal: AppSpacing.md,
                       vertical: 14,
                     ),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: context.borderColor),
+                      borderRadius: BorderRadius.circular(AppRadii.card),
+                      border: Border.all(color: c.border, width: AppBorders.hairline),
                     ),
                     child: Row(
                       children: [
@@ -473,43 +489,29 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
                             children: [
                               Text(
                                 displayName,
-                                style: TextStyle(
+                                style: context.textStyles.bodyLarge?.copyWith(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
-                                  color: context.textColor,
+                                  color: c.textPrimary,
                                 ),
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '${entry.questionCount} $qWord • ${entry.difficultyLabel} • Mastery: $masteryText',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: context.textSecondaryColor,
+                                '${entry.questionCount} $qWord, ${entry.difficultyLabel}, Mastery $masteryText',
+                                style: AppTextStyles.tabular(
+                                  context.textStyles.bodySmall!.copyWith(
+                                    fontSize: 12,
+                                    color: c.textSecondary,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.accentLight,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: AppColors.accent.withOpacity(0.3),
-                            ),
-                          ),
-                          child: const Text(
-                            'Start',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.accentDark,
-                            ),
-                          ),
+                        const SizedBox(width: AppSpacing.sm),
+                        const StudyBadge(
+                          label: 'Start',
+                          tone: StudyBadgeTone.amber,
                         ),
                       ],
                     ),

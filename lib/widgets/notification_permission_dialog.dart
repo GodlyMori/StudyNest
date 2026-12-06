@@ -28,80 +28,85 @@ class NotificationPermissionDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+
     return AlertDialog(
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        side: BorderSide(color: c.border, width: AppBorders.hairline),
       ),
-      contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+      contentPadding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.md,
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 56,
-            height: 56,
+            width: AppSizes.touchTargetAndroid,
+            height: AppSizes.touchTargetAndroid,
             decoration: BoxDecoration(
-              color: AppColors.accent.withOpacity(0.15),
-              shape: BoxShape.circle,
+              color: c.amberTint,
+              borderRadius: BorderRadius.circular(AppRadii.chip),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.notifications_active_rounded,
-              color: AppColors.accent,
-              size: 28,
+              color: c.amber,
+              size: 24,
             ),
           ),
-          const SizedBox(height: 16),
-          const Text(
+          const SizedBox(height: AppSpacing.md),
+          Text(
             'Allow Notifications?',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textDark,
+            style: context.textStyles.titleLarge?.copyWith(
+              color: c.textPrimary,
             ),
-            textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 10),
-          const Text(
-            'StudyNest would like to send you reminders before your scheduled study sessions so you stay on track.',
-            style: TextStyle(
-              fontSize: 13,
-              color: AppColors.textSecondary,
-              height: 1.4,
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'StudyNest can send reminders before your scheduled study sessions so you stay on track.',
+            style: context.textStyles.bodySmall?.copyWith(
+              color: c.textSecondary,
             ),
-            textAlign: TextAlign.center,
           ),
         ],
       ),
-      actionsAlignment: MainAxisAlignment.spaceEvenly,
-      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      actionsPadding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.md,
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text(
+          child: Text(
             'Don\'t Allow',
             style: TextStyle(
-              color: AppColors.textSecondary,
+              color: c.textSecondary,
               fontWeight: FontWeight.w600,
             ),
           ),
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.accent,
-            foregroundColor: AppColors.textDark,
+            backgroundColor: c.amber,
+            foregroundColor: c.onAmber,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadii.cta),
             ),
             elevation: 0,
-            minimumSize: Size.zero,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          ),
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text(
-            'Allow',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
+            minimumSize: const Size(0, AppSizes.touchTargetAndroid),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.sm + 2,
             ),
           ),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Allow'),
         ),
       ],
     );

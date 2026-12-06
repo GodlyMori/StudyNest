@@ -58,7 +58,7 @@ void main() {
 
         // Real bank counts and real/neutral masteries
         expect(find.text('Calculus — Derivatives'), findsOneWidget);
-        expect(find.text('12 Qs • Medium • Mastery: 74%'), findsOneWidget);
+        expect(find.text('12 Qs, Medium, Mastery 74%'), findsOneWidget);
 
         final integralsCount = QuizQuestionBank.getQuestionsForTopic(
           subject: 'Calculus',
@@ -69,7 +69,7 @@ void main() {
           find.textContaining('$integralsCount Qs'),
           findsWidgets,
         );
-        expect(find.textContaining('Mastery: —'), findsWidgets);
+        expect(find.textContaining('Mastery —'), findsWidgets);
 
         // Tap Calculus — Derivatives -> launches QuizScreen scoped to Calculus Derivatives
         final derivRow =
@@ -235,8 +235,8 @@ void main() {
         expect(find.text('Calculus — Derivatives'), findsNothing);
         expect(find.text('Physics — Forces'), findsNothing);
         expect(find.text('3 topics, 24 minutes total.'), findsNothing);
-        expect(find.text('Strengths • None yet'), findsOneWidget);
-        expect(find.text('Focus • None yet'), findsOneWidget);
+        expect(find.text('Strengths: None yet'), findsOneWidget);
+        expect(find.text('Focus: None yet'), findsOneWidget);
       },
     );
 
@@ -275,8 +275,8 @@ void main() {
         // With no recorded attempt durations, both topics fall back to ~5 min -> 2 topics, 10 minutes total.
         expect(find.text('2 topics, 10 minutes total.'), findsOneWidget);
         // 'Derivatives' appeared in focusTopics so it is excluded from Strengths
-        expect(find.text('Strengths • Integrals'), findsOneWidget);
-        expect(find.text('Focus • Derivatives, Limits'), findsOneWidget);
+        expect(find.text('Strengths: Integrals'), findsOneWidget);
+        expect(find.text('Focus: Derivatives, Limits'), findsOneWidget);
       },
     );
   });

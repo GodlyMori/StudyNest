@@ -99,12 +99,12 @@ void main() {
         await tester.pumpAndSettle();
 
         if (i < 8) {
-          final nextBtn = find.text('Next question →');
+          final nextBtn = find.text('Next question');
           await tester.ensureVisible(nextBtn);
           await tester.tap(nextBtn);
           await tester.pumpAndSettle();
         } else {
-          final finishBtn = find.text('Finish Quiz →');
+          final finishBtn = find.text('Finish quiz');
           await tester.ensureVisible(finishBtn);
           await tester.tap(finishBtn);
           await tester.pumpAndSettle();
@@ -135,12 +135,12 @@ void main() {
         await tester.pumpAndSettle();
 
         if (i < 8) {
-          final nextBtn = find.text('Next question →');
+          final nextBtn = find.text('Next question');
           await tester.ensureVisible(nextBtn);
           await tester.tap(nextBtn);
           await tester.pumpAndSettle();
         } else {
-          final finishBtn = find.text('Finish Quiz →');
+          final finishBtn = find.text('Finish quiz');
           await tester.ensureVisible(finishBtn);
           await tester.tap(finishBtn);
           await tester.pumpAndSettle();

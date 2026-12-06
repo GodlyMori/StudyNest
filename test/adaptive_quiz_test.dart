@@ -161,11 +161,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Correct!'), findsOneWidget);
-      expect(find.text('Next question →'), findsOneWidget);
+      expect(find.text('Next question'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Next question →'));
+      await tester.ensureVisible(find.text('Next question'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Next question →'));
+      await tester.tap(find.text('Next question'));
       await tester.pumpAndSettle();
 
       expect(find.text('Question 2 of 10'), findsOneWidget);

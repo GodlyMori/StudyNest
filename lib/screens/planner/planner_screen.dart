@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_assets.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/study_components.dart';
 import '../../ml/bkt_mastery.dart';
 import '../../models/flashcard.dart';
 import '../../models/study_session.dart';
@@ -209,34 +211,15 @@ class _PlannerScreenState extends State<PlannerScreen> {
   }
 
   Future<void> _confirmDeleteSession(StudySession session) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete Session'),
-        content: const Text('Delete this session?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              minimumSize: Size.zero,
-              backgroundColor: AppColors.error,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await showStudyConfirmDialog(
+      context,
+      title: 'Delete Session',
+      message: 'Delete this session?',
+      confirmLabel: 'Delete',
+      isDestructive: true,
     );
 
-    if (confirmed != true) return;
+    if (!confirmed) return;
     await PlannerService.deleteSession(session.id);
     await _loadSessions();
     if (mounted) {
@@ -317,11 +300,15 @@ class _PlannerScreenState extends State<PlannerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     return Scaffold(
-      backgroundColor: context.scaffoldBackgroundColor,
+      backgroundColor: c.scaffoldBackground,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+        child: StudyPageBody(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.pageGutter,
+            vertical: AppSpacing.md,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -329,12 +316,15 @@ class _PlannerScreenState extends State<PlannerScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Study Schedule',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: context.textColor,
+                  Expanded(
+                    child: Text(
+                      'Study Schedule',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: context.textColor,
+                      ),
                     ),
                   ),
                   Row(
@@ -389,9 +379,9 @@ class _PlannerScreenState extends State<PlannerScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
                 decoration: BoxDecoration(
-                  color: context.cardColor,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: context.borderColor),
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(AppRadii.card),
+                  border: Border.all(color: c.border, width: AppBorders.hairline),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -447,14 +437,18 @@ class _PlannerScreenState extends State<PlannerScreen> {
               // Target / Goal Progress Card (real minutes studied today vs editable daily goal)
               InkWell(
                 key: const Key('planner_daily_goal_card'),
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(AppRadii.card),
                 onTap: _showEditDailyGoalDialog,
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
                     color: AppColors.surfaceDark,
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(AppRadii.card),
+                    border: Border.all(
+                      color: AppColors.borderDark,
+                      width: AppBorders.hairline,
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -464,26 +458,30 @@ class _PlannerScreenState extends State<PlannerScreen> {
                           children: [
                             Text(
                               'Daily Goal: $_dailyGoalMinutes min studied',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
+                              style: AppTextStyles.tabular(
+                                const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.textLight,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               _dailyGoalMinutes - _studiedMinutesToday > 0
-                                  ? '$_studiedMinutesToday min completed today • ${_dailyGoalMinutes - _studiedMinutesToday} min left'
-                                  : '$_studiedMinutesToday min completed today • Goal reached!',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textLightMuted,
+                                  ? '$_studiedMinutesToday min completed today, ${_dailyGoalMinutes - _studiedMinutesToday} min left'
+                                  : '$_studiedMinutesToday min completed today, Goal reached!',
+                              style: AppTextStyles.tabular(
+                                const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textLightMuted,
+                                ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const Icon(Icons.alarm_on, color: AppColors.accent, size: 28),
+                      const Icon(Icons.alarm_on, color: AppColors.amber, size: 28),
                     ],
                   ),
                 ),
@@ -553,11 +551,11 @@ class _PlannerScreenState extends State<PlannerScreen> {
                                       ),
                                     ),
                                     const SizedBox(height: 4),
-                                    const Text(
-                                      'SM-2 review ready • Tap to practice',
+                                    Text(
+                                      'SM-2 review ready, tap to practice',
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: AppColors.textSecondary,
+                                        color: c.textSecondary,
                                       ),
                                     ),
                                   ],
@@ -623,10 +621,12 @@ class _PlannerScreenState extends State<PlannerScreen> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    'Mastery $masteryPct% • Review due (interval ${review.intervalDays}d)',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: context.textSecondaryColor,
+                                    'Mastery $masteryPct%, review due (${review.intervalDays}d)',
+                                    style: AppTextStyles.tabular(
+                                      TextStyle(
+                                        fontSize: 12,
+                                        color: c.textSecondary,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -790,11 +790,11 @@ class _PlannerScreenState extends State<PlannerScreen> {
                               const SizedBox(height: 4),
                               Text(
                                 session.title.contains(session.subject)
-                                    ? '${session.type} • ${session.duration}'
-                                    : '${session.subject} • ${session.type} • ${session.duration}',
-                                style: const TextStyle(
+                                    ? '${session.type}, ${session.duration}'
+                                    : '${session.subject}, ${session.type}, ${session.duration}',
+                                style: TextStyle(
                                   fontSize: 13,
-                                  color: AppColors.textSecondary,
+                                  color: c.textSecondary,
                                 ),
                               ),
                             ],
@@ -808,31 +808,10 @@ class _PlannerScreenState extends State<PlannerScreen> {
               const SizedBox(height: 16),
 
               // + Add Study Session Button (opens full screen)
-              SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: Semantics(
-                  button: true,
-                  label: 'Add study session',
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: AppColors.textDark,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                      elevation: 0,
-                    ),
-                    onPressed: _openAddSessionScreen,
-                    child: const Text(
-                      '+ Add Study Session',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
+              StudyPrimaryButton(
+                label: '+ Add Study Session',
+                semanticLabel: 'Add study session',
+                onPressed: _openAddSessionScreen,
               ),
 
               const SizedBox(height: 24),

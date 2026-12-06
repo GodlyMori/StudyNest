@@ -134,7 +134,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
                 width: 20,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: isSelected ? AppColors.accent : (context.isDark ? AppColors.borderDark : const Color(0xFFE2E8F0)),
+                  color: isSelected ? context.colors.amber : context.borderColor,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),

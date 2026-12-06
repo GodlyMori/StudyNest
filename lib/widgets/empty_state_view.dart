@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
+import 'study_components.dart';
 
-/// Reusable empty state view matching Figma frame 21.
+/// Reusable empty state card built on the StudyNest token system.
 class EmptyStateView extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -17,78 +18,62 @@ class EmptyStateView extends StatelessWidget {
     required this.message,
     this.actionLabel,
     this.onAction,
-    this.padding = const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
+    this.padding = const EdgeInsets.symmetric(
+      vertical: AppSpacing.lg,
+      horizontal: AppSpacing.md,
+    ),
   });
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+
     return Container(
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: context.borderColor),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        border: Border.all(color: c.border, width: AppBorders.hairline),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 72,
-            height: 72,
+            width: AppSizes.touchTargetAndroid,
+            height: AppSizes.touchTargetAndroid,
             decoration: BoxDecoration(
-              color: context.surfaceMutedColor,
-              shape: BoxShape.circle,
-              border: Border.all(color: context.borderColor),
+              color: c.surfaceMuted,
+              borderRadius: BorderRadius.circular(AppRadii.chip),
+              border: Border.all(color: c.border, width: AppBorders.hairline),
             ),
             child: Icon(
               icon,
-              size: 34,
-              color: context.textSecondaryColor,
+              size: 24,
+              color: c.textSecondary,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
           Text(
             title,
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-              color: context.textColor,
+            style: context.textStyles.titleMedium?.copyWith(
+              color: c.textPrimary,
             ),
-            textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpacing.xs + 2),
           Text(
             message,
-            style: TextStyle(
-              fontSize: 13,
-              color: context.textSecondaryColor,
-              height: 1.4,
+            style: context.textStyles.bodySmall?.copyWith(
+              color: c.textSecondary,
             ),
-            textAlign: TextAlign.center,
           ),
           if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: 20),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: AppColors.textDark,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              ),
+            const SizedBox(height: AppSpacing.md),
+            StudyPrimaryButton(
+              label: actionLabel!,
               onPressed: onAction,
-              child: Text(
-                actionLabel!,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
             ),
           ],
         ],

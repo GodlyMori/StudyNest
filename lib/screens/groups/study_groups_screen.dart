@@ -6,6 +6,7 @@ import '../../models/study_group.dart';
 import '../../services/group_service.dart';
 import '../../services/network_service.dart';
 import '../../widgets/empty_state_view.dart';
+import '../../widgets/study_components.dart';
 import '../owl_chat/owl_chat_screen.dart';
 import 'create_group_screen.dart';
 import 'find_users_screen.dart';
@@ -147,11 +148,15 @@ class _StudyGroupsScreenState extends State<StudyGroupsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     return Scaffold(
-      backgroundColor: context.scaffoldBackgroundColor,
+      backgroundColor: c.scaffoldBackground,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+        child: StudyPageBody(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.pageGutter,
+            vertical: AppSpacing.md,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -456,10 +461,10 @@ class _StudyGroupsScreenState extends State<StudyGroupsScreen> {
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
-                                    '${group.subject} • ${group.memberCount} members',
-                                    style: const TextStyle(
+                                    '${group.subject}, ${group.memberCount} members',
+                                    style: TextStyle(
                                       fontSize: 13,
-                                      color: AppColors.textSecondary,
+                                      color: c.textSecondary,
                                     ),
                                   ),
                                 ],
@@ -496,100 +501,34 @@ class _StudyGroupsScreenState extends State<StudyGroupsScreen> {
                   }),
               ],
 
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.lg),
 
               // + Create Study Group Button (Figma frame 16)
-              SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: Semantics(
-                  button: true,
-                  label: 'Create Study Group',
-                  excludeSemantics: true,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: AppColors.textDark,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                      elevation: 0,
-                    ),
-                    onPressed: _openCreateGroup,
-                    child: const Text(
-                      '+ Create Study Group',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
+              StudyPrimaryButton(
+                label: '+ Create Study Group',
+                semanticLabel: 'Create Study Group',
+                onPressed: _openCreateGroup,
               ),
 
               const SizedBox(height: 12),
 
               // Find Users to Invite (Figma frames 22, 31, 32)
-              SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: Semantics(
-                  button: true,
-                  label: 'Find Users to Invite',
-                  excludeSemantics: true,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: context.cardColor,
-                      side: BorderSide(color: context.borderColor),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                    ),
-                    onPressed: _openFindUsers,
-                    child: Text(
-                      'Find Users to Invite',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: context.textColor,
-                      ),
-                    ),
-                  ),
-                ),
+              StudySecondaryButton(
+                label: 'Find Users to Invite',
+                semanticLabel: 'Find Users to Invite',
+                onPressed: _openFindUsers,
               ),
 
               const SizedBox(height: 12),
 
               // View Invites (Figma frame 23)
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: Semantics(
-                  button: true,
-                  label: 'View Invites',
-                  excludeSemantics: true,
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: context.cardColor,
-                      side: BorderSide(color: context.borderColor),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    onPressed: _openInvites,
-                    child: Text(
-                      'View Invites ($_pendingInvitesCount)',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: context.textColor,
-                      ),
-                    ),
-                  ),
-                ),
+              StudySecondaryButton(
+                label: 'View Invites ($_pendingInvitesCount)',
+                semanticLabel: 'View Invites',
+                onPressed: _openInvites,
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpacing.lg),
             ],
           ),
         ),

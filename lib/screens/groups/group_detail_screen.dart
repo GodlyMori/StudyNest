@@ -870,10 +870,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                         ),
                         TextButton(
                           onPressed: _openChat,
-                          child: const Text(
-                            'Open Full Chat →',
+                          child: Text(
+                            'Open full chat',
                             style: TextStyle(
-                              color: AppColors.accentDark,
+                              color: context.amberAccentTextColor,
                               fontWeight: FontWeight.bold,
                             ),
                           ),

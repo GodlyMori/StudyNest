@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_assets.dart';
+import '../../theme/app_theme.dart';
 import 'login_screen.dart';
 import 'register_screen.dart';
 import '../dashboard/main_navigation_screen.dart';
@@ -11,106 +12,122 @@ class WelcomeScreen extends StatelessWidget {
   void _showGuestPrompt(BuildContext context) {
     showDialog(
       context: context,
-      builder: (dialogContext) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        backgroundColor: dialogContext.cardColor,
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Save your progress?',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: dialogContext.textColor,
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Create an account to keep your quiz scores, track your streak, and save your study progress.',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: AppColors.textSecondary,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accent,
-                    foregroundColor: AppColors.textDark,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    elevation: 0,
-                  ),
-                  onPressed: () {
-                    Navigator.pop(dialogContext);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => const RegisterScreen()),
-                    );
-                  },
-                  child: Semantics(
-                    button: true,
-                    label: 'Create Account',
-                    child: const Text(
-                      'Create Account',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: dialogContext.textColor,
-                    side: BorderSide(color: dialogContext.borderColor),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                  ),
-                  onPressed: () {
-                    Navigator.pop(dialogContext);
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(builder: (context) => const MainNavigationScreen()),
-                    );
-                  },
-                  child: Semantics(
-                    button: true,
-                    label: 'Continue as Guest',
-                    child: const Text(
-                      'Continue as Guest',
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+      builder: (dialogContext) {
+        final dc = dialogContext.colors;
+        return Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadii.card),
+            side: BorderSide(color: dc.border, width: AppBorders.hairline),
           ),
-        ),
-      ),
+          backgroundColor: dc.surface,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Save your progress?',
+                  style: dialogContext.textStyles.titleLarge?.copyWith(
+                    color: dc.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm + 2),
+                Text(
+                  'Create an account to keep your quiz scores, track your streak, and save your study progress.',
+                  style: dialogContext.textStyles.bodySmall?.copyWith(
+                    color: dc.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                SizedBox(
+                  width: double.infinity,
+                  height: AppSizes.buttonMinHeight,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: dc.amber,
+                      foregroundColor: dc.onAmber,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadii.cta),
+                      ),
+                      elevation: 0,
+                      minimumSize: const Size.fromHeight(AppSizes.buttonMinHeight),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(dialogContext);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const RegisterScreen(),
+                        ),
+                      );
+                    },
+                    child: Semantics(
+                      button: true,
+                      label: 'Create account',
+                      child: Text(
+                        'Create account',
+                        style: dialogContext.textStyles.labelLarge?.copyWith(
+                          color: dc.onAmber,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm + 2),
+                SizedBox(
+                  width: double.infinity,
+                  height: AppSizes.buttonMinHeight,
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: dc.surface,
+                      foregroundColor: dc.textPrimary,
+                      side: BorderSide(color: dc.border, width: AppBorders.hairline),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadii.cta),
+                      ),
+                      minimumSize: const Size.fromHeight(AppSizes.buttonMinHeight),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(dialogContext);
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const MainNavigationScreen(),
+                        ),
+                      );
+                    },
+                    child: Semantics(
+                      button: true,
+                      label: 'Continue as guest',
+                      child: Text(
+                        'Continue as guest',
+                        style: dialogContext.textStyles.labelLarge?.copyWith(
+                          color: dc.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = context.textStyles;
+
     return Scaffold(
-      backgroundColor: AppColors.backgroundDark,
+      backgroundColor: AppColors.navy,
       body: Stack(
         clipBehavior: Clip.hardEdge,
         children: [
-          // Background decorative circle top-right
+          // Background decorative circle top-right (preserved from Figma 2:3)
           Positioned(
             top: -70,
             right: -60,
@@ -119,7 +136,7 @@ class WelcomeScreen extends StatelessWidget {
               height: 260,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.white.withOpacity(0.04),
+                color: AppColors.textLight.withOpacity(0.04),
               ),
             ),
           ),
@@ -130,192 +147,202 @@ class WelcomeScreen extends StatelessWidget {
               builder: (context, constraints) {
                 return SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        const SizedBox(height: 24),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.pageGutter,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight,
+                        maxWidth: AppSizes.contentMaxWidth,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          const SizedBox(height: AppSpacing.lg),
 
-                        // Framed Owl hero (unrotated, centered, fully visible ~200px)
-                        Center(
-                          child: SizedBox(
-                            key: const Key('welcome_owl_hero'),
-                            width: 200,
-                            height: 200,
-                            child: Image.asset(
-                              AppAssets.owlHero,
-                              fit: BoxFit.contain,
-                              alignment: Alignment.center,
-                              excludeFromSemantics: true,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  const SizedBox(),
+                          // Framed Owl hero (unrotated, centered, 200px)
+                          Center(
+                            child: SizedBox(
+                              key: const Key('welcome_owl_hero'),
+                              width: AppSizes.owlHeroWelcome,
+                              height: AppSizes.owlHeroWelcome,
+                              child: Image.asset(
+                                AppAssets.owlHero,
+                                fit: BoxFit.contain,
+                                alignment: Alignment.center,
+                                excludeFromSemantics: true,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    const SizedBox(),
+                              ),
                             ),
                           ),
-                        ),
 
-                        const SizedBox(height: 24),
+                          const SizedBox(height: AppSpacing.lg),
 
-                        // Title & single subtitle line
-                        const Text(
-                          'StudyNest',
-                          style: TextStyle(
-                            fontSize: 32,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textLight,
-                            letterSpacing: -0.5,
+                          // Title & single subtitle line
+                          Text(
+                            'StudyNest',
+                            style: AppTextStyles.display(AppColors.textLight)
+                                .copyWith(fontSize: 32),
+                            textAlign: TextAlign.center,
                           ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'An intelligent, adaptive study companion',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.normal,
-                            color: AppColors.textLightMuted,
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            'An intelligent, adaptive study companion',
+                            style: AppTextStyles.body(AppColors.textLightMuted)
+                                .copyWith(fontSize: 16),
+                            textAlign: TextAlign.center,
                           ),
-                          textAlign: TextAlign.center,
-                        ),
 
-                        const SizedBox(height: 24),
+                          const SizedBox(height: AppSpacing.lg),
 
-                        // Mascot dialogue card
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 18,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.surfaceDark,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: Colors.white.withOpacity(0.06),
+                          // Mascot dialogue card
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.md + 4,
+                              vertical: AppSpacing.md + 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.surfaceDark,
+                              borderRadius: BorderRadius.circular(AppRadii.card),
+                              border: Border.all(
+                                color: AppColors.borderDark,
+                                width: AppBorders.hairline,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Ready for your Calculus check-in?',
+                                  style: textTheme.bodyLarge?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textLight,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.xs + 2),
+                                Text(
+                                  'Owl, your study buddy',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: AppColors.textLightMuted,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: const [
-                              Text(
-                                'Ready for your Calculus check-in?',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textLight,
+
+                          const SizedBox(height: AppSpacing.lg + 4),
+
+                          // Primary CTA (opens RegisterScreen)
+                          SizedBox(
+                            width: double.infinity,
+                            height: 56,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.amber,
+                                foregroundColor: AppColors.onAmber,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(AppRadii.cta),
+                                ),
+                                elevation: 0,
+                                minimumSize: const Size.fromHeight(
+                                  AppSizes.buttonMinHeight,
                                 ),
                               ),
-                              SizedBox(height: 6),
-                              Text(
-                                '— Owl, your study buddy',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: Color(0xFFD7D7D7),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: 28),
-
-                        // Get Started Button
-                        SizedBox(
-                          width: double.infinity,
-                          height: 56,
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.accent,
-                              foregroundColor: AppColors.textDark,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(24),
-                              ),
-                              elevation: 0,
-                            ),
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const RegisterScreen(),
-                                ),
-                              );
-                            },
-                            child: Semantics(
-                              button: true,
-                              label: 'Get Started',
-                              child: const Text(
-                                'Get Started',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        // Continue as Guest Button (Triggers save progress prompt)
-                        SizedBox(
-                          width: double.infinity,
-                          height: 56,
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: AppColors.textDark,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(24),
-                              ),
-                              elevation: 0,
-                            ),
-                            onPressed: () => _showGuestPrompt(context),
-                            child: Semantics(
-                              button: true,
-                              label: 'Continue as Guest',
-                              child: const Text(
-                                'Continue as Guest',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => const RegisterScreen(),
+                                  ),
+                                );
+                              },
+                              child: Semantics(
+                                button: true,
+                                label: 'Create account',
+                                child: Text(
+                                  'Create account',
+                                  style: textTheme.labelLarge?.copyWith(
+                                    fontSize: 16,
+                                    color: AppColors.onAmber,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
 
-                        const SizedBox(height: 24),
+                          const SizedBox(height: AppSpacing.sm + 4),
 
-                        // Already have an account? Log in
-                        Semantics(
-                          button: true,
-                          label: 'Log in to existing account',
-                          child: GestureDetector(
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const LoginScreen(),
+                          // Secondary CTA (triggers save progress prompt)
+                          SizedBox(
+                            width: double.infinity,
+                            height: 56,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.surfaceLight,
+                                foregroundColor: AppColors.onAmber,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(AppRadii.cta),
                                 ),
-                              );
-                            },
-                            child: const Text(
-                              'Already have an account? Log in',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                                color: AppColors.textLightMuted,
+                                elevation: 0,
+                                minimumSize: const Size.fromHeight(
+                                  AppSizes.buttonMinHeight,
+                                ),
+                              ),
+                              onPressed: () => _showGuestPrompt(context),
+                              child: Semantics(
+                                button: true,
+                                label: 'Continue as guest',
+                                child: Text(
+                                  'Continue as guest',
+                                  style: textTheme.labelLarge?.copyWith(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.onAmber,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
 
-                        const SizedBox(height: 24),
-                      ],
+                          const SizedBox(height: AppSpacing.lg),
+
+                          // Already have an account? Log in
+                          Semantics(
+                            button: true,
+                            label: 'Log in to existing account',
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(AppRadii.chip),
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => const LoginScreen(),
+                                  ),
+                                );
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.md,
+                                  vertical: AppSpacing.sm + 4,
+                                ),
+                                child: Text(
+                                  'Already have an account? Log in',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    fontSize: 14,
+                                    color: AppColors.textLightMuted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          const SizedBox(height: AppSpacing.lg),
+                        ],
+                      ),
                     ),
                   ),
                 );

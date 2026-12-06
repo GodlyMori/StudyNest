@@ -39,12 +39,12 @@ void main() {
         await tester.pumpAndSettle();
 
         if (i < 10) {
-          final nextBtn = find.text('Next question \u2192');
+          final nextBtn = find.text('Next question');
           await tester.ensureVisible(nextBtn);
           await tester.tap(nextBtn);
           await tester.pumpAndSettle();
         } else {
-          final finishBtn = find.text('Finish Quiz \u2192');
+          final finishBtn = find.text('Finish quiz');
           await tester.ensureVisible(finishBtn);
 
           // Tap finish button: navigation occurs immediately without awaiting persistence

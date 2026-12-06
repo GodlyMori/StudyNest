@@ -69,8 +69,8 @@ void main() {
             tester.getRect(find.text('An intelligent, adaptive study companion'));
         final cardRect =
             tester.getRect(find.text('Ready for your Calculus check-in?'));
-        final getStartedRect = tester.getRect(find.text('Get Started'));
-        final guestRect = tester.getRect(find.text('Continue as Guest'));
+        final getStartedRect = tester.getRect(find.text('Create account'));
+        final guestRect = tester.getRect(find.text('Continue as guest'));
         final loginRect =
             tester.getRect(find.text('Already have an account? Log in'));
 

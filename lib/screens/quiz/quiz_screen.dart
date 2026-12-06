@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_assets.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/study_components.dart';
 import '../../data/quiz_questions.dart';
 import '../../models/quiz_question.dart';
 import '../../ml/bkt_mastery.dart';
@@ -510,36 +512,48 @@ class _QuizScreenState extends State<QuizScreen> {
     final hintText = QuizScreen.buildHintForQuestion(question);
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Image.asset(
-              AppAssets.owlThinking,
-              width: 36,
-              height: 36,
-              excludeFromSemantics: true,
-              errorBuilder: (context, error, stackTrace) =>
-                  const Icon(Icons.school, color: AppColors.accent),
+      builder: (dialogContext) {
+        final c = dialogContext.colors;
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadii.card),
+            side: BorderSide(color: c.border, width: AppBorders.hairline),
+          ),
+          title: Row(
+            children: [
+              Image.asset(
+                AppAssets.owlThinking,
+                width: 36,
+                height: 36,
+                excludeFromSemantics: true,
+                errorBuilder: (context, error, stackTrace) =>
+                    Icon(Icons.school, color: c.amber),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                'Owl\'s Hint',
+                style: dialogContext.textStyles.titleLarge?.copyWith(
+                  fontSize: 18,
+                  color: c.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            'Topic: ${question.topic}, $difficultyLabel\n\n$hintText',
+            style: dialogContext.textStyles.bodyLarge?.copyWith(
+              fontSize: 14,
+              color: c.textPrimary,
             ),
-            const SizedBox(width: 10),
-            const Text(
-              'Owl\'s Hint',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Got it!'),
             ),
           ],
-        ),
-        content: Text(
-          'Topic: ${question.topic} • $difficultyLabel\n\n$hintText',
-          style: TextStyle(fontSize: 14, height: 1.4, color: context.textColor),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Got it!'),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -591,34 +605,16 @@ class _QuizScreenState extends State<QuizScreen> {
   }
 
   Future<void> _confirmAndLeaveQuiz() async {
-    final shouldLeave = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Leave Quiz?'),
-        content: const Text(
-          'Leave the quiz? Your progress on this attempt will be lost.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Stay'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-              foregroundColor: Colors.white,
-              minimumSize: Size.zero,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            ),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Leave'),
-          ),
-        ],
-      ),
+    final shouldLeave = await showStudyConfirmDialog(
+      context,
+      title: 'Leave Quiz?',
+      message: 'Leave the quiz? Your progress on this attempt will be lost.',
+      confirmLabel: 'Leave',
+      cancelLabel: 'Stay',
+      isDestructive: true,
     );
 
-    if (shouldLeave == true && mounted) {
+    if (shouldLeave && mounted) {
       _countdownTimer?.cancel();
       setState(() => _isFinishing = true);
       Navigator.pop(context);
@@ -719,33 +715,38 @@ class _QuizScreenState extends State<QuizScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final textStyles = context.textStyles;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+
     if (_isInitializingQuestion) {
       return Scaffold(
-        backgroundColor: context.scaffoldBackgroundColor,
+        backgroundColor: c.scaffoldBackground,
         body: const SizedBox.shrink(),
       );
     }
 
     if (_questions.isEmpty) {
       return Scaffold(
-        backgroundColor: context.scaffoldBackgroundColor,
+        backgroundColor: c.scaffoldBackground,
         appBar: AppBar(
           leading: IconButton(
             key: const Key('empty_pool_back_button'),
             tooltip: 'Back',
-            icon: Icon(Icons.arrow_back, color: context.textColor),
+            icon: Icon(Icons.arrow_back, color: c.textPrimary),
             onPressed: () => Navigator.pop(context),
           ),
           title: Text(
             '$_displaySubject Quiz',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: context.textColor,
-            ),
+            style: textStyles.titleLarge?.copyWith(color: c.textPrimary),
           ),
         ),
-        body: const Center(child: Text('No questions available.')),
+        body: Center(
+          child: Text(
+            'No questions available.',
+            style: textStyles.bodyLarge?.copyWith(color: c.textSecondary),
+          ),
+        ),
       );
     }
 
@@ -763,10 +764,13 @@ class _QuizScreenState extends State<QuizScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: context.scaffoldBackgroundColor,
+        backgroundColor: c.scaffoldBackground,
         body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+          child: StudyPageBody(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.pageGutter,
+              vertical: AppSpacing.md,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -777,370 +781,363 @@ class _QuizScreenState extends State<QuizScreen> {
                     Semantics(
                       button: true,
                       label: 'Leave quiz',
-                      child: GestureDetector(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(AppRadii.chip),
                         onTap: _confirmAndLeaveQuiz,
-                      child: Row(
-                        children: [
-                          const Icon(Icons.arrow_back, size: 16, color: AppColors.textSecondary),
-                          const SizedBox(width: 4),
-                          Text(
-                            _displaySubject,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              color: AppColors.textSecondary,
-                              fontWeight: FontWeight.w500,
-                            ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Row(
+                            children: [
+                              Icon(Icons.arrow_back, size: 16, color: c.textSecondary),
+                              const SizedBox(width: 4),
+                              Text(
+                                _displaySubject,
+                                style: textStyles.bodySmall?.copyWith(
+                                  fontSize: 14,
+                                  color: c.textSecondary,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Semantics(
-                    button: true,
-                    label: 'Chat with Owl AI',
-                    child: GestureDetector(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (context) => const OwlChatScreen()),
-                        );
-                      },
-                      child: SizedBox(
-                        width: 46,
-                        height: 46,
-                        child: Image.asset(
-                          AppAssets.owlSitting,
-                          fit: BoxFit.contain,
-                          excludeFromSemantics: true,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const Icon(Icons.school, color: AppColors.accent),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 8),
-
-              // Title
-              Text(
-                '$_displaySubject Quiz',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: context.textColor,
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              // Progress details & Countdown Timer
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Question ${_currentQuestionIndex + 1} of $totalDisplay',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      const Icon(Icons.timer_outlined, size: 16, color: AppColors.textSecondary),
-                      const SizedBox(width: 4),
-                      Text(
-                        _formatTimer(_secondsRemaining),
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: _secondsRemaining <= 30
-                              ? AppColors.error
-                              : AppColors.textSecondary,
+                    Semantics(
+                      button: true,
+                      label: 'Chat with Owl AI',
+                      child: GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (context) => const OwlChatScreen()),
+                          );
+                        },
+                        child: SizedBox(
+                          width: 46,
+                          height: 46,
+                          child: Image.asset(
+                            AppAssets.owlSitting,
+                            fit: BoxFit.contain,
+                            excludeFromSemantics: true,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Icon(Icons.school, color: c.amber),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 10),
-
-              // Progress Bar
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 8,
-                  backgroundColor: context.borderColor,
-                  valueColor: const AlwaysStoppedAnimation<Color>(AppColors.accent),
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              // Question Card
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: context.cardColor,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: context.borderColor),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceMuted,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        question.topic,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      question.questionText,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w600,
-                        color: context.textColor,
-                        height: 1.4,
                       ),
                     ),
                   ],
                 ),
-              ),
 
-              const SizedBox(height: 18),
+                const SizedBox(height: AppSpacing.sm),
 
-              // Options List with Instant Feedback (Figma frame 33)
-              ...List.generate(question.options.length, (index) {
-                final isSelected = (_selectedOptionIndex == index);
-                final isCorrectOption = (index == question.correctOptionIndex);
+                // Title
+                Text(
+                  '$_displaySubject Quiz',
+                  style: textStyles.titleLarge?.copyWith(
+                    fontSize: 22,
+                    color: c.textPrimary,
+                  ),
+                ),
 
-                Color bgColor = context.cardColor;
-                Color borderColor = context.borderColor;
-                Color textColor = context.textColor;
-                Widget? trailingIcon;
+                const SizedBox(height: 12),
 
-                if (_isAnswered) {
-                  if (isCorrectOption) {
-                    bgColor = context.isDark ? AppColors.success.withOpacity(0.2) : AppColors.successLight;
-                    borderColor = AppColors.success;
-                    textColor = context.isDark ? Colors.white : AppColors.textDark;
-                    trailingIcon = const Icon(Icons.check_circle, color: AppColors.success, size: 20);
-                  } else if (isSelected) {
-                    bgColor = context.isDark ? AppColors.error.withOpacity(0.2) : AppColors.errorLight;
-                    borderColor = AppColors.error;
-                    textColor = AppColors.error;
-                    trailingIcon = const Icon(Icons.cancel, color: AppColors.error, size: 20);
-                  }
-                }
-
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12.0),
-                  child: Semantics(
-                    button: true,
-                    selected: isSelected,
-                    label: 'Option ${String.fromCharCode(65 + index)}: ${question.options[index]}',
-                    child: GestureDetector(
-                      key: Key('quiz_option_$index'),
-                      onTap: () => _onOptionTapped(index),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-                        decoration: BoxDecoration(
-                          color: bgColor,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: borderColor,
-                            width: (_isAnswered && (isCorrectOption || isSelected)) ? 2.0 : 1.0,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                question.options[index],
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: (isSelected || (_isAnswered && isCorrectOption))
-                                      ? FontWeight.w600
-                                      : FontWeight.normal,
-                                  color: textColor,
-                                ),
-                              ),
-                            ),
-                            if (trailingIcon != null) trailingIcon,
-                          ],
-                        ),
+                // Progress details & Countdown Timer
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Question ${_currentQuestionIndex + 1} of $totalDisplay',
+                      style: AppTextStyles.tabular(
+                        textStyles.bodySmall!.copyWith(color: c.textSecondary),
                       ),
                     ),
-                  ),
-                );
-              }),
-
-              // Correct/Wrong Explanation Banner (Figma frame 33)
-              if (_isAnswered) ...[
-                const SizedBox(height: 6),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: (_selectedOptionIndex == question.correctOptionIndex)
-                        ? (context.isDark ? AppColors.success.withOpacity(0.2) : AppColors.successLight)
-                        : (context.isDark ? AppColors.error.withOpacity(0.2) : AppColors.errorLight),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: (_selectedOptionIndex == question.correctOptionIndex)
-                          ? AppColors.success.withOpacity(0.4)
-                          : AppColors.error.withOpacity(0.4),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.timer_outlined,
+                          size: 16,
+                          color: _secondsRemaining <= 30 ? c.error : c.textSecondary,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          _formatTimer(_secondsRemaining),
+                          style: AppTextStyles.tabular(
+                            textStyles.bodySmall!.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: _secondsRemaining <= 30
+                                  ? c.error
+                                  : c.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                  ],
+                ),
+
+                const SizedBox(height: 10),
+
+                // Progress Bar
+                StudyLinearProgress(
+                  value: progress,
+                  fillColor: c.amber,
+                ),
+
+                const SizedBox(height: 20),
+
+                // Question Card
+                StudyCard(
+                  padding: const EdgeInsets.all(20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Icon(
-                            (_selectedOptionIndex == question.correctOptionIndex)
-                                ? Icons.check_circle
-                                : Icons.info_outline,
-                            size: 18,
-                            color: (_selectedOptionIndex == question.correctOptionIndex)
-                                ? AppColors.success
-                                : AppColors.error,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            (_selectedOptionIndex == question.correctOptionIndex)
-                                ? 'Correct!'
-                                : 'Incorrect',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: (_selectedOptionIndex == question.correctOptionIndex)
-                                  ? AppColors.success
-                                  : AppColors.error,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
+                      StudyBadge(label: question.topic),
+                      const SizedBox(height: 10),
                       Text(
-                        question.explanation,
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.35,
-                          color: context.textColor,
+                        question.questionText,
+                        style: textStyles.titleMedium?.copyWith(
+                          fontSize: 17,
+                          color: c.textPrimary,
+                          height: 1.4,
                         ),
                       ),
                     ],
                   ),
                 ),
-              ],
 
-              const SizedBox(height: 20),
+                const SizedBox(height: 18),
 
-              // Next question / Finish button
-              SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: Semantics(
-                  button: true,
-                  label: isLastQuestion ? 'Finish Quiz' : 'Next question',
-                  excludeSemantics: true,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _isAnswered ? (context.isDark ? AppColors.accent : AppColors.backgroundDark) : context.borderColor,
-                      foregroundColor: _isAnswered ? (context.isDark ? AppColors.textDark : Colors.white) : (context.isDark ? AppColors.textLightMuted : Colors.white),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                      elevation: 0,
-                    ),
-                    onPressed: _isAnswered ? _handleNext : null,
-                    child: Text(
-                      isLastQuestion ? 'Finish Quiz →' : 'Next question →',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+                // Options List with Instant Feedback (Figma frame 33)
+                ...List.generate(question.options.length, (index) {
+                  final isSelected = (_selectedOptionIndex == index);
+                  final isCorrectOption = (index == question.correctOptionIndex);
 
-              const SizedBox(height: 12),
+                  Color bgColor = c.surface;
+                  Color borderColor = c.border;
+                  Color textColor = c.textPrimary;
+                  Widget? trailingIcon;
 
-              // Ask Owl for a Hint
-              SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: Semantics(
-                  button: true,
-                  label: 'Ask Owl for a Hint',
-                  excludeSemantics: true,
-                  child: OutlinedButton(
-                    key: const Key('quiz_hint_button'),
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: _isAnswered
-                          ? context.surfaceMutedColor
-                          : (context.isDark ? context.cardColor : AppColors.accentLight),
-                      side: BorderSide(
-                        color: _isAnswered
-                            ? context.borderColor
-                            : AppColors.accent.withOpacity(0.4),
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    onPressed: _isAnswered ? null : _showOwlHintDialog,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.lightbulb_outline,
-                          color: _isAnswered
-                              ? context.textSecondaryColor
-                              : AppColors.accentDark,
-                          size: 20,
+                  if (_isAnswered) {
+                    if (isCorrectOption) {
+                      bgColor = c.emeraldTint;
+                      borderColor = c.emerald;
+                      textColor = c.textPrimary;
+                      trailingIcon = Icon(Icons.check_circle, color: c.emerald, size: 20);
+                    } else if (isSelected) {
+                      bgColor = c.errorTint;
+                      borderColor = c.error;
+                      textColor = c.error;
+                      trailingIcon = Icon(Icons.cancel, color: c.error, size: 20);
+                    }
+                  }
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12.0),
+                    child: Semantics(
+                      button: true,
+                      selected: isSelected,
+                      label: 'Option ${String.fromCharCode(65 + index)}: ${question.options[index]}',
+                      child: GestureDetector(
+                        key: Key('quiz_option_$index'),
+                        onTap: () => _onOptionTapped(index),
+                        child: AnimatedContainer(
+                          duration: disableAnimations
+                              ? Duration.zero
+                              : AppDurations.stateTransition,
+                          curve: Curves.easeOut,
+                          width: double.infinity,
+                          constraints: const BoxConstraints(
+                            minHeight: AppSizes.touchTargetAndroid,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: AppSpacing.md,
+                          ),
+                          decoration: BoxDecoration(
+                            color: bgColor,
+                            borderRadius: BorderRadius.circular(AppRadii.card),
+                            border: Border.all(
+                              color: borderColor,
+                              width: (_isAnswered && (isCorrectOption || isSelected))
+                                  ? AppBorders.focus
+                                  : AppBorders.hairline,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  question.options[index],
+                                  style: textStyles.bodyLarge?.copyWith(
+                                    fontWeight: (isSelected || (_isAnswered && isCorrectOption))
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
+                                    color: textColor,
+                                  ),
+                                ),
+                              ),
+                              if (trailingIcon != null) trailingIcon,
+                            ],
+                          ),
                         ),
-                        const SizedBox(width: 8),
+                      ),
+                    ),
+                  );
+                }),
+
+                // Correct/Wrong Explanation Banner (Figma frame 33)
+                if (_isAnswered) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    decoration: BoxDecoration(
+                      color: (_selectedOptionIndex == question.correctOptionIndex)
+                          ? c.emeraldTint
+                          : c.errorTint,
+                      borderRadius: BorderRadius.circular(AppRadii.card),
+                      border: Border.all(
+                        color: (_selectedOptionIndex == question.correctOptionIndex)
+                            ? c.emerald.withOpacity(0.4)
+                            : c.error.withOpacity(0.4),
+                        width: AppBorders.hairline,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              (_selectedOptionIndex == question.correctOptionIndex)
+                                  ? Icons.check_circle
+                                  : Icons.info_outline,
+                              size: 18,
+                              color: (_selectedOptionIndex == question.correctOptionIndex)
+                                  ? c.emeraldText
+                                  : c.error,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              (_selectedOptionIndex == question.correctOptionIndex)
+                                  ? 'Correct!'
+                                  : 'Incorrect',
+                              style: textStyles.bodySmall?.copyWith(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: (_selectedOptionIndex == question.correctOptionIndex)
+                                    ? c.emeraldText
+                                    : c.error,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
                         Text(
-                          'Ask Owl for a Hint',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: _isAnswered
-                                ? context.textSecondaryColor
-                                : context.textColor,
+                          question.explanation,
+                          style: textStyles.bodySmall?.copyWith(
+                            color: c.textPrimary,
+                            height: 1.4,
                           ),
                         ),
                       ],
                     ),
                   ),
-                ),
-              ),
+                ],
 
-              const SizedBox(height: 20),
-            ],
+                const SizedBox(height: 20),
+
+                // Next question / Finish button (no arrow on button)
+                SizedBox(
+                  width: double.infinity,
+                  height: AppSizes.buttonMinHeight,
+                  child: Semantics(
+                    button: true,
+                    label: isLastQuestion ? 'Finish quiz' : 'Next question',
+                    excludeSemantics: true,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _isAnswered
+                            ? (context.isDark ? c.amber : AppColors.navy)
+                            : c.border,
+                        foregroundColor: _isAnswered
+                            ? (context.isDark ? c.onAmber : AppColors.textLight)
+                            : c.textSecondary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadii.cta),
+                        ),
+                        elevation: 0,
+                        minimumSize: const Size.fromHeight(AppSizes.buttonMinHeight),
+                      ),
+                      onPressed: _isAnswered ? _handleNext : null,
+                      child: Text(
+                        isLastQuestion ? 'Finish quiz' : 'Next question',
+                        style: textStyles.labelLarge?.copyWith(
+                          color: _isAnswered
+                              ? (context.isDark ? c.onAmber : AppColors.textLight)
+                              : c.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                // Ask Owl for a Hint
+                SizedBox(
+                  width: double.infinity,
+                  height: AppSizes.buttonMinHeight,
+                  child: Semantics(
+                    button: true,
+                    label: 'Ask Owl for a Hint',
+                    excludeSemantics: true,
+                    child: OutlinedButton(
+                      key: const Key('quiz_hint_button'),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: _isAnswered
+                            ? c.surfaceMuted
+                            : (context.isDark ? c.surface : c.amberTint),
+                        side: BorderSide(
+                          color: _isAnswered
+                              ? c.border
+                              : c.amber.withOpacity(0.45),
+                          width: AppBorders.hairline,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadii.cta),
+                        ),
+                        minimumSize: const Size.fromHeight(AppSizes.buttonMinHeight),
+                      ),
+                      onPressed: _isAnswered ? null : _showOwlHintDialog,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.lightbulb_outline,
+                            color: _isAnswered ? c.textSecondary : c.amberDark,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Ask Owl for a Hint',
+                            style: textStyles.labelLarge?.copyWith(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: _isAnswered ? c.textSecondary : c.textPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }

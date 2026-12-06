@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/study_components.dart';
 import '../../data/quiz_questions.dart';
 import '../../ml/question_attempt.dart';
 import '../../ml/topic_progress_analytics.dart';
@@ -146,11 +148,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final initials = _avatarInitials;
     final level = XpService.levelFor(_totalXp);
 
+    final c = context.colors;
     return Scaffold(
-      backgroundColor: context.scaffoldBackgroundColor,
+      backgroundColor: c.scaffoldBackground,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+        child: StudyPageBody(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.pageGutter,
+            vertical: AppSpacing.md,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -158,12 +164,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Profile & Progress',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: context.textColor,
+                  Expanded(
+                    child: Text(
+                      'Profile & Progress',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: context.textColor,
+                      ),
                     ),
                   ),
                   Semantics(
@@ -220,11 +229,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${isGuest ? "Guest" : "Student"} • Level $level • ${XpService.formatXp(_totalXp)} XP',
+                          '${isGuest ? "Guest" : "Student"} | Level $level | ${XpService.formatXp(_totalXp)} XP',
                           key: const Key('profile_level_xp_text'),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
+                          style: AppTextStyles.tabular(
+                            TextStyle(
+                              fontSize: 13,
+                              color: c.textSecondary,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -235,11 +246,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             final goalLabel =
                                 '$goal ${goal == 1 ? "quiz" : "quizzes"}/day';
                             return Text(
-                              '$streak-Day Streak • Goal: $goalLabel',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.success,
+                              '$streak-Day Streak, Goal: $goalLabel',
+                              style: AppTextStyles.tabular(
+                                TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.emeraldText,
+                                ),
                               ),
                             );
                           },
@@ -261,19 +274,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Topic mastery',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: context.textColor,
+                  Expanded(
+                    child: Text(
+                      'Topic mastery',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: context.textColor,
+                      ),
                     ),
                   ),
-                  const Text(
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(
                     'Tap topic to practice',
                     style: TextStyle(
                       fontSize: 12,
-                      color: AppColors.textSecondary,
+                      color: context.textSecondaryColor,
                     ),
                   ),
                 ],
@@ -331,7 +348,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: _buildQuizHistoryItem(
                       context,
                       title: title,
-                      subtitle: parts.join(' • '),
+                      subtitle: parts.join(', '),
                     ),
                   );
                 })
@@ -352,26 +369,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 32),
 
               // Log Out Button (Figma Frame 09 Profile for Log Out)
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColors.error),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                  ),
-                  onPressed: _confirmLogout,
-                  child: const Text(
-                    'Log Out',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.error,
-                    ),
-                  ),
-                ),
+              StudySecondaryButton(
+                label: 'Log Out',
+                isDestructive: true,
+                onPressed: _confirmLogout,
               ),
 
               const SizedBox(height: 20),
@@ -383,6 +384,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildDailyGoalAndStreakCard() {
+    final c = context.colors;
     final streak = _streakData?.currentStreak ?? 0;
     final todayDone = _streakData?.todayQuizzesCompleted ?? 0;
     final goal = _streakData?.dailyGoal ?? 1;
@@ -390,14 +392,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final freezes = _streakData?.freezesRemaining ?? 1;
     final canFreeze = _streakData?.canUseFreeze ?? false;
 
-    return Container(
-      width: double.infinity,
+    return StudyCard(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: context.borderColor),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -405,46 +401,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: AppColors.accentLight,
-                      borderRadius: BorderRadius.circular(10),
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: c.amberTint,
+                        borderRadius: BorderRadius.circular(AppRadii.chip),
+                      ),
+                      child: Icon(
+                        Icons.flag_outlined,
+                        color: c.amber,
+                        size: 20,
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.flag_outlined,
-                      color: AppColors.accent,
-                      size: 20,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Daily Quiz Goal',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: c.textPrimary,
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Daily Quiz Goal',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: context.textColor,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: goalMet ? AppColors.successLight : AppColors.surfaceMuted,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  goalMet ? 'Goal Met' : '$todayDone / $goal done',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
-                    color: goalMet ? AppColors.success : AppColors.textSecondary,
-                  ),
-                ),
+              const SizedBox(width: AppSpacing.sm),
+              StudyBadge(
+                label: goalMet ? 'Goal Met' : '$todayDone / $goal done',
+                tone: goalMet ? StudyBadgeTone.emerald : StudyBadgeTone.neutral,
               ),
             ],
           ),
@@ -452,16 +443,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 10),
 
           // Progress bar
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: goal > 0 ? (todayDone / goal).clamp(0.0, 1.0) : 0.0,
-              minHeight: 6,
-              backgroundColor: AppColors.surfaceMuted,
-              valueColor: AlwaysStoppedAnimation<Color>(
-                goalMet ? AppColors.success : AppColors.accent,
-              ),
-            ),
+          StudyLinearProgress(
+            value: goal > 0 ? (todayDone / goal).clamp(0.0, 1.0) : 0.0,
+            height: 6,
+            fillColor: goalMet ? c.emerald : c.amber,
           ),
 
           const SizedBox(height: 8),
@@ -469,16 +454,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Text(
             '$todayDone of $goal quizzes done today',
             key: const Key('daily_goal_progress_text'),
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: AppColors.textSecondary,
+            style: AppTextStyles.tabular(
+              TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: c.textSecondary,
+              ),
             ),
           ),
 
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12.0),
-            child: Divider(height: 1, color: context.borderColor),
+            child: Divider(height: 1, color: c.border),
           ),
 
           // Streak & Freeze Row
@@ -492,19 +479,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.bolt,
-                          color: AppColors.warning,
+                          color: c.amber,
                           size: 18,
                         ),
                         const SizedBox(width: 4),
                         Text(
                           '$streak-day streak',
                           key: const Key('streak_count_text'),
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                            color: context.textColor,
+                          style: AppTextStyles.tabular(
+                            TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: c.textPrimary,
+                            ),
                           ),
                         ),
                       ],
@@ -515,9 +504,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ? '$freezes freeze available this week'
                           : 'Streak freeze used this week (0 remaining)',
                       key: const Key('streak_freeze_remaining_text'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: AppColors.textSecondary,
+                        color: c.textSecondary,
                       ),
                     ),
                   ],
@@ -529,14 +518,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ElevatedButton(
                   key: const Key('use_streak_freeze_button'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: context.isDark ? AppColors.accent : AppColors.backgroundDark,
-                    foregroundColor: context.isDark ? AppColors.textDark : Colors.white,
+                    backgroundColor: context.isDark ? c.amber : AppColors.navy,
+                    foregroundColor: context.isDark ? c.onAmber : AppColors.textLight,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppRadii.chip),
                     ),
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     elevation: 0,
-                    minimumSize: Size.zero,
+                    minimumSize: const Size(0, AppSizes.touchTargetIos),
                   ),
                   onPressed: () async {
                     final success = await StreakService.spendStreakFreeze();
@@ -636,10 +625,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       const SizedBox(height: 6),
                       if (hasAttempts)
                         Text(
-                          '$masteryPercent% mastery • ${data.totalAttempts} ${data.totalAttempts == 1 ? 'attempt' : 'attempts'}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
+                          '$masteryPercent% mastery, ${data.totalAttempts} ${data.totalAttempts == 1 ? 'attempt' : 'attempts'}',
+                          style: AppTextStyles.tabular(
+                            TextStyle(
+                              fontSize: 12,
+                              color: context.textSecondaryColor,
+                            ),
                           ),
                         )
                       else
@@ -740,12 +731,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ).then((_) => _loadProfileAndScores());
               },
-              child: const Text(
+              child: Text(
                 'Retake',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.success,
+                  color: context.emeraldTextColor,
                 ),
               ),
             ),

@@ -552,7 +552,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(key: UniqueKey(), home: const SettingsScreen()));
       await tester.pumpAndSettle();
 
-      expect(find.text('StudyNest v1.0.0 • Made with Flutter'), findsOneWidget);
+      expect(find.text('StudyNest v1.0.0, Made with Flutter'), findsOneWidget);
 
       // Unavailable package info falls back without inventing a hardcoded version
       PackageInfo.setMockInitialValues(
@@ -565,7 +565,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(key: UniqueKey(), home: const SettingsScreen()));
       await tester.pumpAndSettle();
 
-      expect(find.text('StudyNest • Made with Flutter'), findsOneWidget);
+      expect(find.text('StudyNest, Made with Flutter'), findsOneWidget);
       expect(find.textContaining('v1.0.0'), findsNothing);
     });
   });
@@ -681,7 +681,7 @@ void main() {
       // Incomplete history row does NOT invent Calculus or Grade B
       expect(find.text('Calculus'), findsNothing);
       expect(find.textContaining('Grade B'), findsNothing);
-      expect(find.text('Recent • 82%'), findsOneWidget);
+      expect(find.text('Recent, 82%'), findsOneWidget);
     });
 
     testWidgets('Switching to Profile tab in MainNavigationScreen refreshes ProfileScreen automatically', (tester) async {

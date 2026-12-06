@@ -444,12 +444,12 @@ class _CustomQuizScreenState extends State<CustomQuizScreen> {
                           },
                     child: Text(
                       isPoolEmpty
-                          ? 'No Questions Available'
-                          : 'Start Quiz ($effectiveCount Qs) →',
+                          ? 'No questions available'
+                          : 'Start quiz ($effectiveCount Qs)',
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        color: context.isDark ? AppColors.textDark : Colors.white,
+                        color: context.isDark ? AppColors.onAmber : AppColors.textLight,
                       ),
                     ),
                   ),

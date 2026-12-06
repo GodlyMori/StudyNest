@@ -294,16 +294,18 @@ class _MakeFlashcardsScreenState extends State<MakeFlashcardsScreen> {
 
             // Bottom Actions Bar
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.pageGutter,
+                vertical: AppSpacing.md,
+              ),
               decoration: BoxDecoration(
                 color: context.cardColor,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    offset: const Offset(0, -2),
-                    blurRadius: 8,
+                border: Border(
+                  top: BorderSide(
+                    color: context.borderColor,
+                    width: AppBorders.hairline,
                   ),
-                ],
+                ),
               ),
               child: Row(
                 children: [

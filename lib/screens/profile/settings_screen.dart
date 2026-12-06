@@ -167,7 +167,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: SafeArea(
         child: ListView(
           cacheExtent: 1000,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.pageGutter,
+            vertical: AppSpacing.xs,
+          ),
           children: [
             Text(
               'Preferences',
@@ -334,12 +337,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Center(
               child: Text(
                 _appVersion != null
-                    ? 'StudyNest v$_appVersion • Made with Flutter'
-                    : 'StudyNest • Made with Flutter',
+                    ? 'StudyNest v$_appVersion, Made with Flutter'
+                    : 'StudyNest, Made with Flutter',
                 key: const Key('settings_version_footer'),
                 style: TextStyle(
                   fontSize: 12,
-                  color: context.textSecondaryColor.withOpacity(0.8),
+                  color: context.textSecondaryColor,
                 ),
               ),
             ),

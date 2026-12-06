@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../services/recommendation_engine.dart';
+import '../../widgets/study_components.dart';
 import '../quiz/quiz_screen.dart';
 import '../materials/materials_screen.dart';
 
@@ -43,28 +44,33 @@ class _RecommendationsHubScreenState extends State<RecommendationsHubScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final textStyles = context.textStyles;
+
     return Scaffold(
-      backgroundColor: context.scaffoldBackgroundColor,
+      backgroundColor: c.scaffoldBackground,
       appBar: AppBar(
         leading: IconButton(
           tooltip: 'Back',
-          icon: Icon(Icons.arrow_back, color: context.textColor),
+          icon: Icon(Icons.arrow_back, color: c.textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'ML Recommendations Hub',
-          style: TextStyle(
+          style: textStyles.titleLarge?.copyWith(
             fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: context.textColor,
+            color: c.textPrimary,
           ),
         ),
       ),
       body: SafeArea(
         child: _isLoading
             ? const Center(child: CircularProgressIndicator())
-            : SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+            : StudyPageBody(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.pageGutter,
+                  vertical: 12.0,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -73,94 +79,77 @@ class _RecommendationsHubScreenState extends State<RecommendationsHubScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: AppColors.backgroundDark,
-                        borderRadius: BorderRadius.circular(20),
+                        color: AppColors.navy,
+                        borderRadius: BorderRadius.circular(AppRadii.card),
+                        border: Border.all(
+                          color: AppColors.borderDark,
+                          width: AppBorders.hairline,
+                        ),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
-                            children: const [
-                              Icon(Icons.auto_awesome, color: AppColors.accent, size: 22),
-                              SizedBox(width: 8),
-                              Text(
-                                'Recommended Review Plan',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.white,
+                            children: [
+                              Icon(Icons.auto_awesome, color: c.amber, size: 22),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Recommended Review Plan',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textStyles.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.textLight,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                           const SizedBox(height: 8),
-                          const Text(
-                            'Ranked by your weakest topics & spaced repetition schedule. Focus where you need it most.',
-                            style: TextStyle(
-                              fontSize: 13,
+                          Text(
+                            'Ranked by your weakest topics and spaced repetition schedule. Focus where you need it most.',
+                            style: textStyles.bodySmall?.copyWith(
                               color: AppColors.textLightMuted,
-                              height: 1.4,
                             ),
                           ),
                           const SizedBox(height: 18),
-                          SizedBox(
-                            width: double.infinity,
-                            height: 48,
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.accent,
-                                foregroundColor: AppColors.textDark,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(24),
-                                ),
-                                elevation: 0,
-                              ),
-                              onPressed: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => MaterialsScreen(
-                                      recommendations: _recommendations.isNotEmpty
-                                          ? _recommendations
-                                          : null,
-                                    ),
-                                  ),
-                                );
-                              },
-                              child: Semantics(
-                                button: true,
-                                label: 'Start Recommended Plan',
-                                child: const Text(
-                                  'Start Recommended Plan',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold,
+                          StudyPrimaryButton(
+                            label: 'Start Recommended Plan',
+                            semanticLabel: 'Start Recommended Plan',
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => MaterialsScreen(
+                                    recommendations: _recommendations.isNotEmpty
+                                        ? _recommendations
+                                        : null,
                                   ),
                                 ),
-                              ),
-                            ),
+                              );
+                            },
                           ),
                         ],
                       ),
                     ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppSpacing.lg),
 
                     // Topic Recommendations Section
                     Text(
                       'Targeted Focus Topics',
-                      style: TextStyle(
+                      style: textStyles.titleMedium?.copyWith(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
-                        color: context.textColor,
+                        color: c.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
+                    Text(
                       'Weakest performance and oldest revision intervals appear first.',
-                      style: TextStyle(
+                      style: textStyles.bodySmall?.copyWith(
                         fontSize: 12,
-                        color: AppColors.textSecondary,
+                        color: c.textSecondary,
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -175,7 +164,7 @@ class _RecommendationsHubScreenState extends State<RecommendationsHubScreen> {
                         );
                       }),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppSpacing.lg),
                   ],
                 ),
               ),
@@ -184,23 +173,19 @@ class _RecommendationsHubScreenState extends State<RecommendationsHubScreen> {
   }
 
   Widget _buildRecommendationCard(BuildContext context, RecommendationItem item) {
-    Color badgeColor;
+    final c = context.colors;
+    final textStyles = context.textStyles;
+    final Color badgeColor;
     if (item.priority == 'High priority') {
-      badgeColor = AppColors.error;
+      badgeColor = c.error;
     } else if (item.priority == 'Medium') {
-      badgeColor = AppColors.warning;
+      badgeColor = context.isDark ? c.amber : c.amberDark;
     } else {
-      badgeColor = AppColors.textSecondary;
+      badgeColor = c.textSecondary;
     }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.borderColor),
-      ),
+    return StudyCard(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 14),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -210,10 +195,9 @@ class _RecommendationsHubScreenState extends State<RecommendationsHubScreen> {
               children: [
                 Text(
                   '${item.subject} — ${item.topic}',
-                  style: TextStyle(
+                  style: textStyles.titleMedium?.copyWith(
                     fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: context.textColor,
+                    color: c.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -228,21 +212,22 @@ class _RecommendationsHubScreenState extends State<RecommendationsHubScreen> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      '${item.priority} • ${item.timeEstimate}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: badgeColor,
+                    Flexible(
+                      child: Text(
+                        '${item.priority}, ${item.timeEstimate}',
+                        style: textStyles.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w500,
+                          color: badgeColor,
+                        ),
                       ),
                     ),
                     if (item.wrongCount > 0) ...[
                       const SizedBox(width: 6),
                       Text(
                         '(${item.wrongCount} missed)',
-                        style: const TextStyle(
+                        style: textStyles.bodySmall?.copyWith(
                           fontSize: 11,
-                          color: AppColors.textMuted,
+                          color: c.textMuted,
                         ),
                       ),
                     ],
@@ -253,25 +238,26 @@ class _RecommendationsHubScreenState extends State<RecommendationsHubScreen> {
                   Text(
                     item.reason!,
                     softWrap: true,
-                    style: const TextStyle(
+                    style: textStyles.bodySmall?.copyWith(
                       fontSize: 12,
-                      color: AppColors.textSecondary,
+                      color: c.textSecondary,
                     ),
                   ),
                 ],
               ],
             ),
           ),
+          const SizedBox(width: AppSpacing.sm),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: context.surfaceMutedColor,
-              foregroundColor: context.textColor,
+              backgroundColor: c.surfaceMuted,
+              foregroundColor: c.textPrimary,
               elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppRadii.cta),
               ),
-              minimumSize: Size.zero,
+              minimumSize: const Size(0, AppSizes.touchTargetIos),
             ),
             onPressed: () {
               Navigator.push(
@@ -289,10 +275,9 @@ class _RecommendationsHubScreenState extends State<RecommendationsHubScreen> {
               label: 'Retake ${item.subject} quiz',
               child: Text(
                 'Retake',
-                style: TextStyle(
+                style: textStyles.labelLarge?.copyWith(
                   fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: context.textColor,
+                  color: c.textPrimary,
                 ),
               ),
             ),
@@ -303,66 +288,42 @@ class _RecommendationsHubScreenState extends State<RecommendationsHubScreen> {
   }
 
   Widget _buildEmptyStateCard(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.borderColor),
-      ),
+    final c = context.colors;
+    final textStyles = context.textStyles;
+    return StudyCard(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: AppSpacing.lg),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.assignment_outlined, size: 36, color: context.isDark ? AppColors.accent : AppColors.primary),
+          Icon(
+            Icons.assignment_outlined,
+            size: 32,
+            color: context.isDark ? c.amber : AppColors.navy,
+          ),
           const SizedBox(height: 10),
           Text(
             'Take your first quiz to get your study plan',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 15,
+            style: textStyles.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
-              color: context.textColor,
+              color: c.textPrimary,
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Complete a quiz to unlock personalized topic recommendations.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              color: AppColors.textSecondary,
-            ),
+            style: textStyles.bodySmall?.copyWith(color: c.textSecondary),
           ),
-          const SizedBox(height: 16),
-          Semantics(
-            button: true,
+          const SizedBox(height: AppSpacing.md),
+          StudyPrimaryButton(
             label: 'Take Assessment',
-            child: ElevatedButton(
-              onPressed: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const QuizScreen(isDiagnostic: true)),
-                );
-                _loadRecommendations();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: AppColors.textDark,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                minimumSize: const Size(180, 44),
-              ),
-              child: const Text(
-                'Take Assessment',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                ),
-              ),
-            ),
+            semanticLabel: 'Take Assessment',
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const QuizScreen(isDiagnostic: true)),
+              );
+              _loadRecommendations();
+            },
           ),
         ],
       ),

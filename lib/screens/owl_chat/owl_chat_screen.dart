@@ -264,7 +264,7 @@ class _OwlChatScreenState extends State<OwlChatScreen> {
                               height: 42,
                               padding: const EdgeInsets.symmetric(horizontal: 16),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF334155),
+                                color: AppColors.cardDarkElevated,
                                 borderRadius: BorderRadius.circular(21),
                               ),
                               alignment: Alignment.centerLeft,

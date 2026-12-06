@@ -211,7 +211,7 @@ void main() {
 
       // Initially the front of the first card is visible
       expect(find.text('What is the derivative of any constant c with respect to x?'), findsOneWidget);
-      expect(find.text('QUESTION / FRONT'), findsOneWidget);
+      expect(find.text('Question'), findsOneWidget);
       expect(find.text('Tap card to reveal answer'), findsOneWidget);
       expect(find.textContaining('0 (zero). Standalone constants do not change'), findsNothing);
 
@@ -220,7 +220,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Back of card (the answer) is now revealed
-      expect(find.text('ANSWER / BACK'), findsOneWidget);
+      expect(find.text('Answer'), findsOneWidget);
       expect(find.text('Tap to see prompt'), findsOneWidget);
       expect(find.textContaining('0 (zero). Standalone constants do not change'), findsOneWidget);
     });

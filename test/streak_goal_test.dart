@@ -139,7 +139,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Real streak count & real stored daily goal displayed
-      expect(find.text('1-Day Streak • Goal: 1 quiz/day'), findsOneWidget);
+      expect(find.text('1-Day Streak, Goal: 1 quiz/day'), findsOneWidget);
       expect(find.byKey(const Key('streak_count_text')), findsOneWidget);
       expect(find.text('1-day streak'), findsOneWidget);
 

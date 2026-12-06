@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/app_assets.dart';
+import '../../theme/app_theme.dart';
 import '../../ml/bkt_mastery.dart';
 import '../../services/mastery_service.dart';
 import '../../services/recommendation_engine.dart';
@@ -242,6 +243,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     if (widget.forceIdleBobForTest != null) {
       return widget.forceIdleBobForTest!;
     }
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return false;
+    }
     return !WidgetsBinding.instance.runtimeType
         .toString()
         .contains('TestWidgetsFlutterBinding');
@@ -254,9 +258,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       vsync: this,
       duration: const Duration(seconds: 2),
     );
-    if (_shouldAnimateIdleBob) {
-      _bobController.repeat();
-    }
 
     _popController = AnimationController(
       vsync: this,
@@ -276,6 +277,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     ]).animate(_popController);
 
     _loadHomeData();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_shouldAnimateIdleBob) {
+      if (!_bobController.isAnimating) {
+        _bobController.repeat();
+      }
+    } else if (_bobController.isAnimating) {
+      _bobController.stop();
+    }
   }
 
   @override
@@ -359,7 +372,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         _hasNotificationDot = showDot;
         _hasLoadedOnce = true;
       });
-      if (lineChanged) {
+      if (lineChanged && !MediaQuery.disableAnimationsOf(context)) {
         _popController.forward(from: 0.0);
       }
     }
@@ -367,165 +380,178 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final textStyles = context.textStyles;
     final now = (widget.nowProvider ?? DateTime.now)();
     final greeting = HomeScreen.greetingForHour(now.hour);
     final topPadding = MediaQuery.paddingOf(context).top > 0 ? 10.0 : 20.0;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+
     return Scaffold(
-      backgroundColor: context.scaffoldBackgroundColor,
+      backgroundColor: c.scaffoldBackground,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: EdgeInsets.only(top: topPadding, bottom: 24.0),
+          padding: EdgeInsets.only(top: topPadding, bottom: AppSpacing.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Top Header: Greeting + Avatar (24px side padding per Figma 2:20)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            greeting,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: context.textSecondaryColor,
-                            ),
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageGutter),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                greeting,
+                                style: textStyles.bodySmall?.copyWith(
+                                  color: c.textSecondary,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _displayName,
+                                overflow: TextOverflow.ellipsis,
+                                style: textStyles.displayLarge?.copyWith(
+                                  fontSize: 24,
+                                  color: c.textPrimary,
+                                  letterSpacing: -0.3,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _displayName,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                              color: context.textColor,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Semantics(
-                      button: true,
-                      label: 'Open profile',
-                      child: GestureDetector(
-                        onTap: () {
-                          if (widget.onNavigateTab != null) {
-                            widget.onNavigateTab!(3); // Profile tab
-                          } else {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (context) => const ProfileScreen()),
-                            ).then((_) => _loadHomeData());
-                          }
-                        },
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: const BoxDecoration(
-                            color: AppColors.primary,
-                            shape: BoxShape.circle,
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            _avatarInitials,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
+                        ),
+                        Semantics(
+                          button: true,
+                          label: 'Open profile',
+                          child: GestureDetector(
+                            onTap: () {
+                              if (widget.onNavigateTab != null) {
+                                widget.onNavigateTab!(3); // Profile tab
+                              } else {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (context) => const ProfileScreen()),
+                                ).then((_) => _loadHomeData());
+                              }
+                            },
+                            child: Container(
+                              width: AppSizes.touchTargetIos,
+                              height: AppSizes.touchTargetIos,
+                              decoration: const BoxDecoration(
+                                color: AppColors.navy,
+                                shape: BoxShape.circle,
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                _avatarInitials,
+                                style: textStyles.titleMedium?.copyWith(
+                                  color: AppColors.textLight,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: AppSpacing.md),
 
               // Streak & XP Chips Row (w=160 & w=170 at 390px, h=36, 24px side padding)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 160,
-                      child: Semantics(
-                        label: '$_streak-Day Streak',
-                        child: Container(
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: AppColors.accent,
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.local_fire_department, size: 18, color: AppColors.textDark),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  '$_streak-Day Streak',
-                                  key: const Key('home_streak_chip_text'),
-                                  overflow: TextOverflow.ellipsis,
-                                  maxLines: 1,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                    color: AppColors.textDark,
-                                  ),
-                                ),
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageGutter),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 160,
+                          child: Semantics(
+                            label: '$_streak-Day Streak',
+                            child: Container(
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: c.amber,
+                                borderRadius: BorderRadius.circular(18),
                               ),
-                            ],
+                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.local_fire_department, size: 18, color: c.onAmber),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      '$_streak-Day Streak',
+                                      key: const Key('home_streak_chip_text'),
+                                      overflow: TextOverflow.ellipsis,
+                                      maxLines: 1,
+                                      style: AppTextStyles.tabular(
+                                        textStyles.bodySmall!.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: c.onAmber,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 170,
-                      child: Semantics(
-                        label: '${XpService.formatXp(_totalXp)} XP',
-                        child: Container(
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: context.cardColor,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: context.borderColor),
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.bolt, size: 18, color: AppColors.accent),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  '${XpService.formatXp(_totalXp)} XP',
-                                  key: const Key('home_xp_chip_text'),
-                                  overflow: TextOverflow.ellipsis,
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: context.textColor,
-                                  ),
-                                ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 170,
+                          child: Semantics(
+                            label: '${XpService.formatXp(_totalXp)} XP',
+                            child: Container(
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: c.surface,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: c.border, width: AppBorders.hairline),
                               ),
-                            ],
+                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.bolt, size: 18, color: c.amber),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      '${XpService.formatXp(_totalXp)} XP',
+                                      key: const Key('home_xp_chip_text'),
+                                      overflow: TextOverflow.ellipsis,
+                                      maxLines: 1,
+                                      style: AppTextStyles.tabular(
+                                        textStyles.bodySmall!.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                          color: c.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
 
@@ -552,16 +578,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     key: const Key('home_owl_banner_band'),
                     width: double.infinity,
                     height: 92,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFE2E8F0),
+                    decoration: BoxDecoration(
+                      color: c.bannerSurface,
                       border: Border(
-                        top: BorderSide(color: Color(0xFFCBD5E1), width: 1),
-                        bottom: BorderSide(color: Color(0xFFCBD5E1), width: 1),
+                        top: BorderSide(color: c.bannerBorder, width: AppBorders.hairline),
+                        bottom: BorderSide(color: c.bannerBorder, width: AppBorders.hairline),
                       ),
                     ),
                     child: Center(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageGutter),
                         child: Row(
                           key: const Key('home_owl_banner_row'),
                           mainAxisSize: MainAxisSize.min,
@@ -578,7 +604,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                 return Transform.translate(
                                   offset: Offset(0, bobDy),
                                   child: Transform.scale(
-                                    scale: _popController.isAnimating ? _popScale.value : 1.0,
+                                    scale: (!disableAnimations && _popController.isAnimating)
+                                        ? _popScale.value
+                                        : 1.0,
                                     child: child,
                                   ),
                                 );
@@ -599,22 +627,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
                             const SizedBox(width: 12),
 
-                            // Compact white speech bubble with tail pointing left at Owl
+                            // Compact speech bubble with tail pointing left at Owl (hairline border, 0 shadow)
                             Flexible(
                               child: ConstrainedBox(
                                 constraints: const BoxConstraints(maxWidth: 242),
                                 child: Container(
                                   key: const Key('home_owl_bubble'),
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(16),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: const Color(0xFF1E293B).withOpacity(0.08),
-                                        blurRadius: 12,
-                                        offset: const Offset(0, 4),
-                                      ),
-                                    ],
+                                    color: c.surface,
+                                    borderRadius: BorderRadius.circular(AppRadii.card),
+                                    border: Border.all(
+                                      color: c.bannerBorder,
+                                      width: AppBorders.hairline,
+                                    ),
                                   ),
                                   child: Stack(
                                     clipBehavior: Clip.none,
@@ -624,12 +649,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                         top: 20,
                                         child: CustomPaint(
                                           size: const Size(8, 14),
-                                          painter: _SpeechTailPainter(color: Colors.white),
+                                          painter: _SpeechTailPainter(color: c.surface),
                                         ),
                                       ),
                                       Padding(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 16,
+                                          horizontal: AppSpacing.md,
                                           vertical: 10,
                                         ),
                                         child: Column(
@@ -638,12 +663,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                           children: [
                                             Row(
                                               children: [
-                                                const Text(
+                                                Text(
                                                   'Owl',
-                                                  style: TextStyle(
+                                                  style: textStyles.bodySmall?.copyWith(
                                                     fontWeight: FontWeight.bold,
-                                                    fontSize: 13,
-                                                    color: AppColors.textDark,
+                                                    color: c.textPrimary,
                                                   ),
                                                 ),
                                                 const Spacer(),
@@ -652,8 +676,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                                     key: const Key('home_owl_notification_dot'),
                                                     width: 12,
                                                     height: 12,
-                                                    decoration: const BoxDecoration(
-                                                      color: AppColors.accent,
+                                                    decoration: BoxDecoration(
+                                                      color: c.amber,
                                                       shape: BoxShape.circle,
                                                     ),
                                                   ),
@@ -662,15 +686,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                             const SizedBox(height: 3),
                                             AnimatedSwitcher(
                                               key: const Key('home_owl_banner_line'),
-                                              duration: const Duration(milliseconds: 280),
+                                              duration: disableAnimations
+                                                  ? Duration.zero
+                                                  : AppDurations.owlPop,
                                               child: Text(
                                                 _currentPrompt.line,
                                                 key: ValueKey(_currentPrompt.line),
                                                 maxLines: 2,
                                                 overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  fontSize: 13,
-                                                  color: Color(0xFF475569),
+                                                style: textStyles.bodySmall?.copyWith(
+                                                  color: context.isDark
+                                                      ? c.textSecondary
+                                                      : AppColors.owlBubbleSubtitle,
                                                   height: 1.35,
                                                 ),
                                               ),
@@ -694,21 +721,23 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               const SizedBox(height: 14),
 
               // Padded main body sections (24px side padding per Figma 2:20)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Quick Actions Header
-                    Text(
-                      'Quick actions',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: context.textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: AppSizes.contentMaxWidth),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.pageGutter),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Quick Actions Header
+                        Text(
+                          'Quick actions',
+                          style: textStyles.titleLarge?.copyWith(
+                            fontSize: 18,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
 
                     // 2x2 Grid for Quick Actions (84px card height, 12px gap)
                     GridView.builder(
@@ -806,6 +835,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
                     const SizedBox(height: 24),
                   ],
+                ),
+              ),
                 ),
               ),
             ],
@@ -1024,38 +1055,38 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   Widget _buildEmptyStateCard(BuildContext context) {
+    final c = context.colors;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: AppSpacing.lg),
       decoration: BoxDecoration(
-        color: context.cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.borderColor),
+        color: c.surface,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        border: Border.all(color: c.border, width: AppBorders.hairline),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.assignment_outlined, size: 36, color: context.isDark ? AppColors.accent : AppColors.primary),
+          Icon(
+            Icons.assignment_outlined,
+            size: 32,
+            color: context.isDark ? c.amber : AppColors.navy,
+          ),
           const SizedBox(height: 10),
           Text(
             'Take your first quiz to get your study plan',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: context.textColor,
+            style: context.textStyles.titleMedium?.copyWith(
+              color: c.textPrimary,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             'Complete a quiz to unlock personalized topic recommendations.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              color: context.textSecondaryColor,
+            style: context.textStyles.bodySmall?.copyWith(
+              color: c.textSecondary,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpacing.md),
           Semantics(
             button: true,
             label: 'Take Assessment',
@@ -1068,19 +1099,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 _loadHomeData();
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: AppColors.textDark,
+                backgroundColor: c.amber,
+                foregroundColor: c.onAmber,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(AppRadii.cta),
                 ),
-                minimumSize: const Size(180, 44),
+                minimumSize: const Size(180, AppSizes.buttonMinHeight),
               ),
               child: const Text(
                 'Take Assessment',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
-                  fontSize: 14,
+                  fontSize: 15,
                 ),
               ),
             ),
@@ -1128,7 +1159,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final semanticLabel = isQuiz ? 'Take ${rec.subject} quiz' : 'Review ${rec.subject} notes';
     final subtitle = rec.reason != null && rec.reason!.isNotEmpty
         ? rec.reason!
-        : '${rec.priority} • ${rec.timeEstimate} review • Quiz ready';
+        : '${rec.priority}, ${rec.timeEstimate} review';
 
     return Semantics(
       button: true,
@@ -1211,7 +1242,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final semanticLabel = isQuiz ? 'Take ${rec.subject} quiz' : 'Review ${rec.subject} notes';
     final subtitle = rec.reason != null && rec.reason!.isNotEmpty
         ? rec.reason!
-        : 'Review notes • ${rec.timeEstimate}';
+        : 'Review notes, ${rec.timeEstimate}';
 
     return Semantics(
       button: true,

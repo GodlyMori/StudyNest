@@ -203,24 +203,19 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
                     key: const Key('flashcard_flip_target'),
                     onTap: _flip,
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeInOut,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : AppDurations.stateTransition,
+                      curve: Curves.easeOut,
                       width: double.infinity,
                       padding: const EdgeInsets.all(28),
                       decoration: BoxDecoration(
                         color: context.cardColor,
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: BorderRadius.circular(AppRadii.card),
                         border: Border.all(
-                          color: _isFlipped ? AppColors.accent : context.borderColor,
-                          width: 2,
+                          color: _isFlipped ? context.colors.amber : context.borderColor,
+                          width: _isFlipped ? AppBorders.focus : AppBorders.hairline,
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.04),
-                            blurRadius: 16,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
                       ),
                       child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -232,19 +227,18 @@ class _FlashcardStudyScreenState extends State<FlashcardStudyScreen> {
                           ),
                           decoration: BoxDecoration(
                             color: _isFlipped
-                                ? AppColors.accent.withOpacity(0.12)
-                                : AppColors.primary.withOpacity(0.08),
-                            borderRadius: BorderRadius.circular(12),
+                                ? context.amberTintColor
+                                : context.surfaceMutedColor,
+                            borderRadius: BorderRadius.circular(AppRadii.chip),
                           ),
                           child: Text(
-                            _isFlipped ? 'ANSWER / BACK' : 'QUESTION / FRONT',
+                            _isFlipped ? 'Answer' : 'Question',
                             style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 1.0,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
                               color: _isFlipped
-                                  ? AppColors.accent
-                                  : AppColors.primary,
+                                  ? context.amberAccentTextColor
+                                  : context.textColor,
                             ),
                           ),
                         ),

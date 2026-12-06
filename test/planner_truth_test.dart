@@ -297,7 +297,7 @@ void main() {
 
       expect(find.text('Daily Goal: 45 min studied'), findsOneWidget);
       expect(
-        find.text('0 min completed today • 45 min left'),
+        find.text('0 min completed today, 45 min left'),
         findsOneWidget,
       );
 
@@ -330,7 +330,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('17 min completed today • 28 min left'),
+        find.text('17 min completed today, 28 min left'),
         findsOneWidget,
       );
 
@@ -344,7 +344,7 @@ void main() {
 
       expect(find.text('Daily Goal: 30 min studied'), findsOneWidget);
       expect(
-        find.text('17 min completed today • 13 min left'),
+        find.text('17 min completed today, 13 min left'),
         findsOneWidget,
       );
     });

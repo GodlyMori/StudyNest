@@ -75,7 +75,7 @@ void main() {
     // 6. Hub is visible immediately with the dark Review Plan card and recommendation content
     expect(find.byType(RecommendationsHubScreen), findsOneWidget);
     expect(find.text('Recommended Review Plan'), findsOneWidget);
-    expect(find.text('Ranked by your weakest topics & spaced repetition schedule. Focus where you need it most.'), findsOneWidget);
+    expect(find.text('Ranked by your weakest topics and spaced repetition schedule. Focus where you need it most.'), findsOneWidget);
     expect(find.text('Start Recommended Plan'), findsOneWidget);
 
     // Verify recommendation card is visible (Derivatives ranked first due to low mastery)

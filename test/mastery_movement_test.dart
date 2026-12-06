@@ -219,7 +219,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tap Finish button to finish quiz
-      final finishFinder = find.bySemanticsLabel('Finish Quiz');
+      final finishFinder = find.bySemanticsLabel('Finish quiz');
       expect(finishFinder, findsOneWidget);
       await tester.tap(finishFinder);
       await tester.pumpAndSettle();

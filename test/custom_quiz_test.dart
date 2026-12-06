@@ -29,7 +29,7 @@ void main() {
 
       // Default should have 25 questions available for Calculus
       expect(find.textContaining('25 questions available'), findsOneWidget);
-      expect(find.text('Start Quiz (10 Qs) →'), findsOneWidget);
+      expect(find.text('Start quiz (10 Qs)'), findsOneWidget);
     });
 
     testWidgets('Switching subject reloads subject-specific topics',
@@ -75,7 +75,7 @@ void main() {
         findsOneWidget,
       );
 
-      expect(find.text('Start Quiz ($hardCount Qs) →'), findsOneWidget);
+      expect(find.text('Start quiz ($hardCount Qs)'), findsOneWidget);
     });
 
     testWidgets('Custom quiz starts and serves questions from the filtered pool adaptively',
@@ -147,7 +147,7 @@ void main() {
         find.byKey(const Key('custom_quiz_start_button')),
       );
       expect(startButton.onPressed, isNull);
-      expect(find.text('No Questions Available'), findsOneWidget);
+      expect(find.text('No questions available'), findsOneWidget);
     });
   });
 }
