@@ -402,7 +402,6 @@ void main() {
           senderName: 'Owl (Study Buddy)',
           content: 'Hint: Use the power rule!',
           createdAt: DateTime.utc(2026, 12, 1, 10, 1),
-          isOwl: true,
         ).toJson(),
         GroupMessage(
           id: 'msg_3',

@@ -30,6 +30,7 @@ class _GroupInvitesScreenState extends State<GroupInvitesScreen> {
   @override
   void dispose() {
     _inviteSubscription?.cancel();
+    unawaited(GroupService.releaseInviteStream());
     super.dispose();
   }
 

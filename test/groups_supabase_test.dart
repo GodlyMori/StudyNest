@@ -83,6 +83,21 @@ class MockFilterBuilder
           data ?? <Map<String, dynamic>>[]);
 
   @override
+  PostgrestFilterBuilder<List<Map<String, dynamic>>> eq(
+    String column,
+    Object value,
+  ) {
+    if (shouldThrow) {
+      return MockFilterBuilder(null, shouldThrow: true);
+    }
+    return MockFilterBuilder(
+      (data ?? <Map<String, dynamic>>[])
+          .where((row) => row[column] == value)
+          .toList(),
+    );
+  }
+
+  @override
   PostgrestTransformBuilder<List<Map<String, dynamic>>> order(
     String column, {
     bool ascending = true,

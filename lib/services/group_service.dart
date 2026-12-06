@@ -9,6 +9,7 @@ import '../models/group_invite.dart';
 import '../models/group_message.dart';
 import '../models/user_profile_summary.dart';
 import '../ml/question_attempt.dart';
+import 'network_service.dart';
 import 'supabase_service.dart';
 
 class GroupActionException implements Exception {
@@ -60,7 +61,6 @@ class GroupService {
       subject: 'Calculus',
       description: 'Daily calculus problem solving, exam prep, and peer review.',
       memberCount: 12,
-      onlineCount: 3,
       isPublic: true,
       isJoined: true,
     ),
@@ -70,7 +70,6 @@ class GroupService {
       subject: 'Biology',
       description: 'Flashcard review, cell structure discussions, and biology notes.',
       memberCount: 8,
-      onlineCount: 5,
       isPublic: true,
       isJoined: true,
     ),
@@ -80,7 +79,6 @@ class GroupService {
       subject: 'History',
       description: 'WW2 timeline analysis and modern world history discussions.',
       memberCount: 15,
-      onlineCount: 4,
       isPublic: true,
       isJoined: false,
     ),
@@ -90,7 +88,6 @@ class GroupService {
       subject: 'Physics',
       description: 'Newtonian mechanics, kinematics, and electromagnetism problem sets.',
       memberCount: 9,
-      onlineCount: 2,
       isPublic: true,
       isJoined: false,
     ),
@@ -118,10 +115,32 @@ class GroupService {
     ),
   ];
 
-  // In-memory mock/active streams for live updates
+  // In-memory mock/active streams and Realtime channel registries for live updates
   static final Map<String, StreamController<GroupMessage>> _messageStreams = {};
+  static final Map<String, RealtimeChannel> _activeMessageChannels = {};
+  static final Map<String, int> _messageChannelRefCounts = {};
+
   static final StreamController<GroupInvite> _inviteStreamController =
       StreamController<GroupInvite>.broadcast();
+  static final Map<String, RealtimeChannel> _activeInviteChannels = {};
+  static final Map<String, int> _inviteChannelRefCounts = {};
+
+  static final Map<String, String> _cachedProfileNames = {};
+  static int _localMsgSeq = 0;
+
+  @visibleForTesting
+  static int get activeMessageChannelCount => _activeMessageChannels.length;
+
+  @visibleForTesting
+  static int get activeInviteChannelCount => _activeInviteChannels.length;
+
+  @visibleForTesting
+  static bool hasActiveMessageChannel(String groupId) =>
+      _activeMessageChannels.containsKey(groupId);
+
+  @visibleForTesting
+  static bool hasActiveInviteChannel(String key) =>
+      _activeInviteChannels.containsKey(key);
 
   // Test reset helper
   static Future<void> resetToDefaults() async {
@@ -134,6 +153,15 @@ class GroupService {
         await prefs.remove(key);
       }
     }
+    _activeMessageChannels.clear();
+    _messageChannelRefCounts.clear();
+    _activeInviteChannels.clear();
+    _inviteChannelRefCounts.clear();
+    _cachedProfileNames.clear();
+    for (final controller in _messageStreams.values) {
+      await controller.close();
+    }
+    _messageStreams.clear();
   }
 
   /// Get groups joined by the user (My Groups)
@@ -148,40 +176,74 @@ class GroupService {
     return all.where((g) => !g.isJoined && g.isPublic).toList();
   }
 
-  /// Join a group
-  static Future<void> joinGroup(String groupId) async {
+  /// Join a group. Returns `true` if newly joined, `false` if already a member.
+  static Future<bool> joinGroup(String groupId) async {
     final user = SupabaseService.instance.currentUser;
     final isSignedIn = SupabaseService.instance.isInitialized && user != null;
 
-    if (isSignedIn) {
-      // Persist to Supabase first; rethrows on failure (no fake local join)
-      await SupabaseService.instance.client.from('group_members').insert({
-        'group_id': groupId,
-        'user_id': user.id,
-        'role': 'member',
-      });
-
-      // Update local cache after Supabase write succeeds
-      final all = await _loadFromCache(seedDefaults: false);
+    Future<void> markJoinedInCache({required bool seedDefaults, required bool incrementCount}) async {
+      final all = await _loadFromCache(seedDefaults: seedDefaults);
       final index = all.indexWhere((g) => g.id == groupId);
       if (index >= 0) {
+        final alreadyJoined = all[index].isJoined;
         all[index] = all[index].copyWith(
           isJoined: true,
-          memberCount: all[index].memberCount + 1,
+          memberCount: (incrementCount && !alreadyJoined)
+              ? all[index].memberCount + 1
+              : all[index].memberCount,
         );
         await _saveAllGroups(all);
       }
+    }
+
+    if (isSignedIn) {
+      final existingRows = await SupabaseService.instance.client
+          .from('group_members')
+          .select('user_id')
+          .eq('group_id', groupId)
+          .eq('user_id', user.id);
+      if ((existingRows as List).isNotEmpty) {
+        await markJoinedInCache(seedDefaults: false, incrementCount: false);
+        return false;
+      }
+
+      try {
+        await SupabaseService.instance.client.from('group_members').insert({
+          'group_id': groupId,
+          'user_id': user.id,
+          'role': 'member',
+        });
+      } catch (e) {
+        final msg = e.toString().toLowerCase();
+        final isUniqueViolation = (e is PostgrestException && e.code == '23505') ||
+            msg.contains('23505') ||
+            msg.contains('duplicate key') ||
+            msg.contains('unique');
+        if (isUniqueViolation) {
+          await markJoinedInCache(seedDefaults: false, incrementCount: false);
+          return false;
+        }
+        rethrow;
+      }
+
+      await markJoinedInCache(seedDefaults: false, incrementCount: true);
+      return true;
     } else {
       // Guest: local-only cache
       final all = await _loadFromCache(seedDefaults: true);
       final index = all.indexWhere((g) => g.id == groupId);
       if (index >= 0) {
+        if (all[index].isJoined) {
+          return false;
+        }
         all[index] = all[index].copyWith(
           isJoined: true,
           memberCount: all[index].memberCount + 1,
         );
         await _saveAllGroups(all);
+        return true;
       }
+      return false;
     }
   }
 
@@ -254,15 +316,15 @@ class GroupService {
       var deletedGroup = false;
 
       if (state.remainingRows.isEmpty) {
-        // group_members, group_invites, and group_messages cascade on groups(id) delete.
-        // group_challenges uses text group_id with no FK, so delete those rows first.
+        // Delete non-FK challenges first, then delete the group while the user is still
+        // the last remaining member (satisfies is_last_group_member RLS and cascades children).
         await client.from('group_challenges').delete().eq('group_id', groupId);
+        await client.from('groups').delete().eq('id', groupId);
         await client
             .from('group_members')
             .delete()
             .eq('group_id', groupId)
             .eq('user_id', user.id);
-        await client.from('groups').delete().eq('id', groupId);
         deletedGroup = true;
       } else {
         if (state.nextAdminRow != null) {
@@ -400,7 +462,6 @@ class GroupService {
         description: description,
         createdBy: user.id,
         memberCount: 1,
-        onlineCount: 1,
         isPublic: true,
         isJoined: true, // Creator is immediately joined
       );
@@ -437,7 +498,6 @@ class GroupService {
         description: description,
         createdBy: null,
         memberCount: 1,
-        onlineCount: 1,
         isPublic: true,
         isJoined: true, // Creator is immediately joined
       );
@@ -474,13 +534,17 @@ class GroupService {
     };
   }
 
-  /// Search registered users by partial name (e.g. "May" -> "Maya Santos")
+  /// Search registered users by partial name (e.g. "May" -> "Maya Santos").
+  /// Signed-in users query Supabase only and never fall back to seed users.
+  /// Guests keep the demo seed list when searching offline.
   static Future<List<UserProfileSummary>> searchUsers(String query) async {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return [];
 
-    // Try Supabase first if available
-    if (SupabaseService.instance.isInitialized) {
+    final user = SupabaseService.instance.currentUser;
+    final isSignedIn = SupabaseService.instance.isInitialized && user != null;
+
+    if (isSignedIn) {
       try {
         // Honest limitation: The public.profiles SELECT RLS policy is broad
         // (using (true) - any authenticated user can read profile rows), so
@@ -493,9 +557,30 @@ class GroupService {
             .ilike('display_name', '%$q%')
             .limit(20);
 
-        if (res.isNotEmpty) {
+        return (res as List)
+            .map((row) => UserProfileSummary.fromJson(
+                Map<String, dynamic>.from(row as Map)))
+            .toList();
+      } catch (e) {
+        debugPrint('Supabase searchUsers note: $e');
+        return [];
+      }
+    }
+
+    // Try Supabase for unauthenticated initialized clients if available
+    if (SupabaseService.instance.isInitialized) {
+      try {
+        final res = await SupabaseService.instance.client
+            .from('profiles')
+            .select('id, display_name, subjects, level')
+            .eq('hidden_from_search', false)
+            .ilike('display_name', '%$q%')
+            .limit(20);
+
+        if ((res as List).isNotEmpty) {
           return res
-              .map((row) => UserProfileSummary.fromJson(row))
+              .map((row) => UserProfileSummary.fromJson(
+                  Map<String, dynamic>.from(row as Map)))
               .toList();
         }
       } catch (e) {
@@ -503,13 +588,13 @@ class GroupService {
       }
     }
 
-    // Default/fallback search against registered users list
+    // Guest demo fallback
     return defaultRegisteredUsers
         .where((u) => u.name.toLowerCase().contains(q))
         .toList();
   }
 
-  /// Format an inviter's display name, stripping the domain if it looks like an email.
+  /// Format an inviter's or sender's display name, stripping domain if it looks like an email.
   static String formatInviterDisplayName(String rawName) {
     final trimmed = rawName.trim();
     if (trimmed.isEmpty) return 'Group Admin';
@@ -521,12 +606,18 @@ class GroupService {
     return trimmed;
   }
 
-  static Future<String> _resolveInviterDisplayName() async {
+  static Future<String> _resolveCurrentUserDisplayName({
+    String fallback = 'You',
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     final user = SupabaseService.instance.currentUser;
     final isSignedIn = SupabaseService.instance.isInitialized && user != null;
 
     if (isSignedIn) {
+      final cached = _cachedProfileNames[user.id];
+      if (cached != null && cached.isNotEmpty) {
+        return cached;
+      }
       try {
         final profileRes = await SupabaseService.instance.client
             .from('profiles')
@@ -537,11 +628,13 @@ class GroupService {
           final dbName =
               (rows.first as Map)['display_name']?.toString().trim();
           if (dbName != null && dbName.isNotEmpty) {
-            return formatInviterDisplayName(dbName);
+            final formatted = formatInviterDisplayName(dbName);
+            _cachedProfileNames[user.id] = formatted;
+            return formatted;
           }
         }
       } catch (e) {
-        debugPrint('Supabase inviter profile lookup note: $e');
+        debugPrint('Supabase user profile lookup note: $e');
       }
 
       final localName = prefs.getString('user_display_name')?.trim();
@@ -558,14 +651,45 @@ class GroupService {
       if (email != null && email.isNotEmpty) {
         return formatInviterDisplayName(email);
       }
-      return 'You';
+      return fallback;
     }
 
     final localName = prefs.getString('user_display_name')?.trim();
     if (localName != null && localName.isNotEmpty) {
       return formatInviterDisplayName(localName);
     }
-    return 'You';
+    return fallback;
+  }
+
+  static Future<Map<String, String>> _resolveProfileDisplayNames(
+    Set<String> userIds,
+  ) async {
+    final result = <String, String>{};
+    if (userIds.isEmpty || !SupabaseService.instance.isInitialized) {
+      return result;
+    }
+    try {
+      final res = await SupabaseService.instance.client
+          .from('profiles')
+          .select('id, display_name')
+          .inFilter('id', userIds.toList());
+      for (final raw in (res as List)) {
+        final p = Map<String, dynamic>.from(raw as Map);
+        final pid = p['id']?.toString();
+        final pName = p['display_name']?.toString().trim();
+        if (pid != null &&
+            pid.isNotEmpty &&
+            pName != null &&
+            pName.isNotEmpty) {
+          final formatted = formatInviterDisplayName(pName);
+          result[pid] = formatted;
+          _cachedProfileNames[pid] = formatted;
+        }
+      }
+    } catch (e) {
+      debugPrint('Supabase profile display names lookup note: $e');
+    }
+    return result;
   }
 
   /// Send an invite to a user for a group
@@ -657,7 +781,22 @@ class GroupService {
     }
 
     final inviteId = QuestionAttempt.generateUuidV4();
-    final inviterName = await _resolveInviterDisplayName();
+    final inviterName = await _resolveCurrentUserDisplayName();
+
+    if (isSignedIn) {
+      if (!await NetworkService.isOnline()) {
+        throw const GroupActionException(
+          'You must be online to send a group invite.',
+        );
+      }
+      await SupabaseService.instance.client.from('group_invites').insert({
+        'id': inviteId,
+        'group_id': groupId,
+        'inviter_id': inviterId,
+        'invitee_id': inviteeId,
+        'status': 'pending',
+      });
+    }
 
     final invite = GroupInvite(
       id: inviteId,
@@ -674,33 +813,23 @@ class GroupService {
     await prefs.setString(_invitesKey, jsonEncode(list));
 
     _inviteStreamController.add(invite);
-
-    if (isSignedIn) {
-      try {
-        await SupabaseService.instance.client.from('group_invites').insert({
-          'id': inviteId,
-          'group_id': groupId,
-          'inviter_id': inviterId,
-          'invitee_id': inviteeId,
-          'status': 'pending',
-        });
-      } catch (e) {
-        debugPrint('Supabase inviteUser note: $e');
-      }
-    }
   }
 
-  /// Subscribe to Realtime invites for current user or broadcast
+  /// Subscribe to Realtime invites for current user or broadcast (reuses single channel per key)
   static Stream<GroupInvite> getInviteStream({String? userId}) {
-    if (SupabaseService.instance.isInitialized) {
-      try {
-        final targetId = userId ?? SupabaseService.instance.currentUser?.id;
-        final channelName = targetId != null
-            ? 'public:group_invites:$targetId'
-            : 'public:group_invites:all';
+    final targetId = userId ?? SupabaseService.instance.currentUser?.id;
+    final channelKey = targetId != null
+        ? 'public:group_invites:$targetId'
+        : 'public:group_invites:all';
 
-        SupabaseService.instance.client
-            .channel(channelName)
+    _inviteChannelRefCounts[channelKey] =
+        (_inviteChannelRefCounts[channelKey] ?? 0) + 1;
+
+    if (SupabaseService.instance.isInitialized &&
+        !_activeInviteChannels.containsKey(channelKey)) {
+      try {
+        final channel = SupabaseService.instance.client
+            .channel(channelKey)
             .onPostgresChanges(
               event: PostgresChangeEvent.insert,
               schema: 'public',
@@ -723,12 +852,37 @@ class GroupService {
               },
             )
             .subscribe();
+        _activeInviteChannels[channelKey] = channel;
       } catch (e) {
         debugPrint('Realtime invite channel subscribe note: $e');
       }
     }
 
     return _inviteStreamController.stream;
+  }
+
+  /// Releases one invite screen reference and unsubscribes its Realtime channel when 0 remain.
+  static Future<void> releaseInviteStream({String? userId}) async {
+    final targetId = userId ?? SupabaseService.instance.currentUser?.id;
+    final channelKey = targetId != null
+        ? 'public:group_invites:$targetId'
+        : 'public:group_invites:all';
+
+    final remaining = (_inviteChannelRefCounts[channelKey] ?? 1) - 1;
+    if (remaining > 0) {
+      _inviteChannelRefCounts[channelKey] = remaining;
+      return;
+    }
+
+    _inviteChannelRefCounts.remove(channelKey);
+    final channel = _activeInviteChannels.remove(channelKey);
+    if (channel != null && SupabaseService.instance.isInitialized) {
+      try {
+        await SupabaseService.instance.client.removeChannel(channel);
+      } catch (e) {
+        debugPrint('Realtime invite channel unsubscribe note: $e');
+      }
+    }
   }
 
   /// Get pending invites for current user
@@ -960,41 +1114,98 @@ class GroupService {
       throw const GroupActionException('This invite was not sent to you.');
     }
 
-    if (index >= 0) {
-      list[index]['status'] = accept ? 'accepted' : 'declined';
-      await prefs.setString(_invitesKey, jsonEncode(list));
-    }
-
-    if (isSignedIn) {
-      try {
-        await SupabaseService.instance.client.from('group_invites').update({
-          'status': accept ? 'accepted' : 'declined',
-        }).eq('id', inviteId);
-      } catch (e) {
-        debugPrint('Supabase respondToInvite note: $e');
-      }
-    }
-
     if (accept) {
       final groupId = targetInvite['group_id'] as String;
       await joinGroup(groupId);
     }
+
+    if (isSignedIn) {
+      await SupabaseService.instance.client.from('group_invites').update({
+        'status': accept ? 'accepted' : 'declined',
+      }).eq('id', inviteId);
+    }
+
+    if (index >= 0) {
+      list[index]['status'] = accept ? 'accepted' : 'declined';
+      await prefs.setString(_invitesKey, jsonEncode(list));
+    }
   }
 
-  /// Get messages for a study group
-  static Future<List<GroupMessage>> getGroupMessages(String groupId) async {
+  /// Merges [incoming] into [existing], replacing an optimistic `msg_*` row
+  /// when the corresponding server UUID row arrives (same sender + content within 10s).
+  static List<GroupMessage> mergeMessageEcho(
+    List<GroupMessage> existing,
+    GroupMessage incoming,
+  ) {
+    final result = List<GroupMessage>.from(existing);
+    final exactIdx = result.indexWhere((m) => m.id == incoming.id);
+    if (exactIdx >= 0) {
+      final prev = result[exactIdx];
+      final keepPrevName = incoming.senderName == 'Student' &&
+          prev.senderName.isNotEmpty &&
+          prev.senderName != 'Student';
+      result[exactIdx] = keepPrevName
+          ? incoming.copyWith(senderName: prev.senderName)
+          : incoming;
+      return result;
+    }
+
+    bool isNearEcho(GroupMessage a, GroupMessage b) {
+      if (a.senderId != b.senderId || a.content != b.content) return false;
+      final diffMs =
+          a.createdAt.toUtc().difference(b.createdAt.toUtc()).inMilliseconds.abs();
+      return diffMs <= const Duration(seconds: 10).inMilliseconds;
+    }
+
+    if (!incoming.id.startsWith('msg_')) {
+      final localIdx = result.indexWhere(
+        (m) => m.id.startsWith('msg_') && isNearEcho(m, incoming),
+      );
+      if (localIdx >= 0) {
+        final prev = result[localIdx];
+        final keepPrevName = incoming.senderName == 'Student' &&
+            prev.senderName.isNotEmpty &&
+            prev.senderName != 'Student';
+        result[localIdx] = keepPrevName
+            ? incoming.copyWith(senderName: prev.senderName)
+            : incoming;
+        return result;
+      }
+    } else {
+      final serverIdx = result.indexWhere(
+        (m) => !m.id.startsWith('msg_') && isNearEcho(m, incoming),
+      );
+      if (serverIdx >= 0) {
+        final existingServer = result[serverIdx];
+        if (existingServer.senderName == 'Student' &&
+            incoming.senderName.isNotEmpty &&
+            incoming.senderName != 'Student') {
+          result[serverIdx] = existingServer.copyWith(
+            senderName: incoming.senderName,
+          );
+        }
+        return result;
+      }
+    }
+
+    result.add(incoming);
+    return result;
+  }
+
+  static Future<List<GroupMessage>> _loadLocalMessages(
+    String groupId, {
+    String? currentUserId,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     final data = prefs.getString('$_messagesPrefix$groupId');
-
-    if (data == null) {
-      return [];
-    }
+    if (data == null) return [];
 
     try {
       final list = jsonDecode(data) as List<dynamic>;
-      final myId = SupabaseService.instance.currentUser?.id;
       final parsed = list
-          .map((m) => GroupMessage.fromJson(m as Map<String, dynamic>, currentUserId: myId))
+          .map((m) => GroupMessage.fromJson(
+              Map<String, dynamic>.from(m as Map),
+              currentUserId: currentUserId))
           .toList();
 
       const seedIds = {'msg_1', 'msg_2', 'msg_3'};
@@ -1020,66 +1231,194 @@ class GroupService {
     }
   }
 
-  /// Send message to a study group
+  static int _compareMessagesOldestFirst(GroupMessage a, GroupMessage b) {
+    final cmp = a.createdAt.toUtc().compareTo(b.createdAt.toUtc());
+    return cmp != 0 ? cmp : a.id.compareTo(b.id);
+  }
+
+  static Future<void> _persistMessageIntoCache(
+    String groupId,
+    GroupMessage incoming, {
+    String? currentUserId,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final local = await _loadLocalMessages(groupId, currentUserId: currentUserId);
+    final merged = mergeMessageEcho(local, incoming)
+      ..sort(_compareMessagesOldestFirst);
+    await prefs.setString(
+      '$_messagesPrefix$groupId',
+      jsonEncode(merged.map((m) => m.toJson()).toList()),
+    );
+  }
+
+  /// Get messages for a study group.
+  /// Signed-in online calls fetch from Supabase `group_messages` (newest first, paged),
+  /// resolve sender `profiles.display_name`, merge with local cache (server wins on id
+  /// conflict, local-only rows kept), persist locally, and return oldest-first.
+  static Future<List<GroupMessage>> getGroupMessages(
+    String groupId, {
+    int limit = 50,
+    DateTime? before,
+  }) async {
+    final user = SupabaseService.instance.currentUser;
+    final myId = user?.id;
+    final isSignedIn = SupabaseService.instance.isInitialized && user != null;
+    final localMessages = await _loadLocalMessages(groupId, currentUserId: myId);
+
+    if (isSignedIn && await NetworkService.isOnline()) {
+      try {
+        final client = SupabaseService.instance.client;
+        var query = client
+            .from('group_messages')
+            .select('id, group_id, sender_id, content, created_at')
+            .eq('group_id', groupId);
+        if (before != null) {
+          query = query.lt('created_at', before.toUtc().toIso8601String());
+        }
+        final remoteRaw =
+            await query.order('created_at', ascending: false).limit(limit);
+        final remoteRows = (remoteRaw as List)
+            .map((r) => Map<String, dynamic>.from(r as Map))
+            .toList();
+
+        final senderIds = remoteRows
+            .map((r) => r['sender_id']?.toString())
+            .whereType<String>()
+            .where((id) => id.isNotEmpty)
+            .toSet();
+        final resolvedNames = await _resolveProfileDisplayNames(senderIds);
+        final currentUserDisplayName =
+            senderIds.contains(myId) ? await _resolveCurrentUserDisplayName() : null;
+
+        final remoteMessages = remoteRows.map((row) {
+          final senderId = row['sender_id']?.toString() ?? '';
+          String? senderName = resolvedNames[senderId];
+          if (senderName == null || senderName.isEmpty) {
+            if (senderId == myId && currentUserDisplayName != null) {
+              senderName = currentUserDisplayName;
+            } else if (row['sender_name'] != null &&
+                row['sender_name'].toString().trim().isNotEmpty) {
+              senderName = formatInviterDisplayName(
+                row['sender_name'].toString(),
+              );
+            } else if (senderId.isNotEmpty) {
+              senderName =
+                  senderId.length >= 8 ? senderId.substring(0, 8) : senderId;
+            } else {
+              senderName = 'Student';
+            }
+          }
+          final enriched = Map<String, dynamic>.from(row)
+            ..['sender_name'] = senderName;
+          return GroupMessage.fromJson(enriched, currentUserId: myId);
+        }).toList();
+
+        var merged = List<GroupMessage>.from(localMessages);
+        for (final rm in remoteMessages) {
+          merged = mergeMessageEcho(merged, rm);
+        }
+        merged.sort(_compareMessagesOldestFirst);
+
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(
+          '$_messagesPrefix$groupId',
+          jsonEncode(merged.map((m) => m.toJson()).toList()),
+        );
+
+        if (before != null) {
+          final cutoff = before.toUtc();
+          final older = merged
+              .where((m) => m.createdAt.toUtc().isBefore(cutoff))
+              .toList();
+          if (older.length > limit) {
+            return older.sublist(older.length - limit);
+          }
+          return older;
+        }
+        return merged;
+      } catch (e) {
+        debugPrint('Supabase getGroupMessages fallback to local cache: $e');
+      }
+    }
+
+    final sortedLocal = List<GroupMessage>.from(localMessages)
+      ..sort(_compareMessagesOldestFirst);
+    if (before != null) {
+      final cutoff = before.toUtc();
+      final older = sortedLocal
+          .where((m) => m.createdAt.toUtc().isBefore(cutoff))
+          .toList();
+      if (older.length > limit) {
+        return older.sublist(older.length - limit);
+      }
+      return older;
+    }
+    return sortedLocal;
+  }
+
+  /// Send message to a study group (Supabase-first when signed in; throws loudly on failure).
   static Future<GroupMessage> sendMessage({
     required String groupId,
     required String content,
   }) async {
     final user = SupabaseService.instance.currentUser;
+    final isSignedIn = SupabaseService.instance.isInitialized && user != null;
     final myId = user?.id ?? 'my_user_id';
-    final myName = user?.email?.split('@').first ?? 'You';
+    final myName = await _resolveCurrentUserDisplayName();
+
+    if (isSignedIn) {
+      if (!await NetworkService.isOnline()) {
+        throw const GroupActionException(
+          'You must be online to send messages.',
+        );
+      }
+      await SupabaseService.instance.client.from('group_messages').insert({
+        'group_id': groupId,
+        'sender_id': user.id,
+        'content': content,
+      });
+    }
 
     final message = GroupMessage(
-      id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
+      id: 'msg_${DateTime.now().millisecondsSinceEpoch}_${_localMsgSeq++}',
       groupId: groupId,
       senderId: myId,
       senderName: myName,
       content: content,
       createdAt: DateTime.now(),
       isMe: true,
-      isOwl: false,
     );
 
-    // Persist locally
-    final prefs = await SharedPreferences.getInstance();
-    final messages = await getGroupMessages(groupId);
-    messages.add(message);
-    await prefs.setString(
-      '$_messagesPrefix$groupId',
-      jsonEncode(messages.map((m) => m.toJson()).toList()),
+    await _persistMessageIntoCache(
+      groupId,
+      message,
+      currentUserId: user?.id,
     );
 
     // Notify local Realtime stream listeners
-    if (_messageStreams.containsKey(groupId)) {
+    if (_messageStreams.containsKey(groupId) &&
+        !_messageStreams[groupId]!.isClosed) {
       _messageStreams[groupId]!.add(message);
-    }
-
-    // Persist to Supabase if connected
-    if (SupabaseService.instance.isInitialized && user != null) {
-      try {
-        await SupabaseService.instance.client.from('group_messages').insert({
-          'group_id': groupId,
-          'sender_id': user.id,
-          'content': content,
-        });
-      } catch (e) {
-        debugPrint('Supabase sendMessage note: $e');
-      }
     }
 
     return message;
   }
 
-  /// Subscribe to Realtime messages for a group
+  /// Subscribe to Realtime messages for a group (reuses single channel per groupId).
   static Stream<GroupMessage> getMessageStream(String groupId) {
-    if (!_messageStreams.containsKey(groupId)) {
+    if (!_messageStreams.containsKey(groupId) ||
+        _messageStreams[groupId]!.isClosed) {
       _messageStreams[groupId] = StreamController<GroupMessage>.broadcast();
     }
 
-    // Connect to Supabase Realtime Channel if available
-    if (SupabaseService.instance.isInitialized) {
+    _messageChannelRefCounts[groupId] =
+        (_messageChannelRefCounts[groupId] ?? 0) + 1;
+
+    // Connect to Supabase Realtime Channel once per active groupId
+    if (SupabaseService.instance.isInitialized &&
+        !_activeMessageChannels.containsKey(groupId)) {
       try {
-        SupabaseService.instance.client
+        final channel = SupabaseService.instance.client
             .channel('group_messages_$groupId')
             .onPostgresChanges(
               event: PostgresChangeEvent.insert,
@@ -1090,20 +1429,80 @@ class GroupService {
                 column: 'group_id',
                 value: groupId,
               ),
-              callback: (payload) {
-                final newRecord = payload.newRecord;
-                final myId = SupabaseService.instance.currentUser?.id;
-                final msg = GroupMessage.fromJson(newRecord, currentUserId: myId);
-                _messageStreams[groupId]?.add(msg);
+              callback: (payload) async {
+                try {
+                  final newRecord = Map<String, dynamic>.from(payload.newRecord);
+                  final myId = SupabaseService.instance.currentUser?.id;
+                  final senderId = newRecord['sender_id']?.toString() ?? '';
+
+                  String? senderName = newRecord['sender_name']?.toString().trim();
+                  if (senderName != null && senderName.isNotEmpty) {
+                    senderName = formatInviterDisplayName(senderName);
+                  } else if (senderId == myId && senderId.isNotEmpty) {
+                    senderName = await _resolveCurrentUserDisplayName();
+                  } else if (senderId.isNotEmpty) {
+                    senderName = _cachedProfileNames[senderId];
+                    if (senderName == null) {
+                      final fetched = await _resolveProfileDisplayNames({senderId});
+                      senderName = fetched[senderId];
+                    }
+                    senderName ??= senderId.length >= 8
+                        ? senderId.substring(0, 8)
+                        : senderId;
+                  }
+
+                  if (senderName != null && senderName.isNotEmpty) {
+                    newRecord['sender_name'] = senderName;
+                  }
+
+                  final msg =
+                      GroupMessage.fromJson(newRecord, currentUserId: myId);
+                  await _persistMessageIntoCache(
+                    groupId,
+                    msg,
+                    currentUserId: myId,
+                  );
+                  final controller = _messageStreams[groupId];
+                  if (controller != null && !controller.isClosed) {
+                    controller.add(msg);
+                  }
+                } catch (e) {
+                  debugPrint('Realtime message payload note: $e');
+                }
               },
             )
             .subscribe();
+        _activeMessageChannels[groupId] = channel;
       } catch (e) {
         debugPrint('Realtime channel subscribe note: $e');
       }
     }
 
     return _messageStreams[groupId]!.stream;
+  }
+
+  /// Releases one chat screen reference and unsubscribes its Realtime channel when 0 remain.
+  static Future<void> releaseMessageStream(String groupId) async {
+    final remaining = (_messageChannelRefCounts[groupId] ?? 1) - 1;
+    if (remaining > 0) {
+      _messageChannelRefCounts[groupId] = remaining;
+      return;
+    }
+
+    _messageChannelRefCounts.remove(groupId);
+    final channel = _activeMessageChannels.remove(groupId);
+    if (channel != null && SupabaseService.instance.isInitialized) {
+      try {
+        await SupabaseService.instance.client.removeChannel(channel);
+      } catch (e) {
+        debugPrint('Realtime channel unsubscribe note: $e');
+      }
+    }
+
+    final controller = _messageStreams.remove(groupId);
+    if (controller != null && !controller.isClosed) {
+      await controller.close();
+    }
   }
 
   // Helper internal storage
@@ -1146,7 +1545,6 @@ class GroupService {
             description: g['description'] as String? ?? '',
             createdBy: g['created_by'] as String?,
             memberCount: memberCount,
-            onlineCount: g['online_count'] as int? ?? 1,
             isPublic: g['is_public'] as bool? ?? true,
             isJoined: isJoined,
           );

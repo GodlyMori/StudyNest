@@ -6,7 +6,6 @@ class GroupMessage {
   final String content;
   final DateTime createdAt;
   final bool isMe;
-  final bool isOwl;
 
   const GroupMessage({
     required this.id,
@@ -16,8 +15,24 @@ class GroupMessage {
     required this.content,
     required this.createdAt,
     this.isMe = false,
-    this.isOwl = false,
   });
+
+  GroupMessage copyWith({
+    String? id,
+    String? senderName,
+    DateTime? createdAt,
+    bool? isMe,
+  }) {
+    return GroupMessage(
+      id: id ?? this.id,
+      groupId: groupId,
+      senderId: senderId,
+      senderName: senderName ?? this.senderName,
+      content: content,
+      createdAt: createdAt ?? this.createdAt,
+      isMe: isMe ?? this.isMe,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -27,14 +42,13 @@ class GroupMessage {
         'content': content,
         'created_at': createdAt.toIso8601String(),
         'is_me': isMe,
-        'is_owl': isOwl,
       };
 
   factory GroupMessage.fromJson(Map<String, dynamic> json, {String? currentUserId}) {
     final sender = json['sender_id'] as String? ?? '';
     final isMeUser = currentUserId != null && currentUserId.isNotEmpty && sender == currentUserId;
     return GroupMessage(
-      id: json['id'] as String,
+      id: json['id']?.toString() ?? 'msg_srv_${DateTime.now().microsecondsSinceEpoch}',
       groupId: json['group_id'] as String,
       senderId: sender,
       senderName: json['sender_name'] as String? ?? 'Student',
@@ -43,7 +57,6 @@ class GroupMessage {
           ? DateTime.tryParse(json['created_at'] as String) ?? DateTime.now()
           : DateTime.now(),
       isMe: isMeUser || (json['is_me'] as bool? ?? false),
-      isOwl: json['is_owl'] as bool? ?? (json['sender_name'] == 'Owl (Study Buddy)'),
     );
   }
 }

@@ -69,10 +69,22 @@ class _FullMockTableBuilder implements SupabaseQueryBuilder {
   @override
   PostgrestFilterBuilder insert(dynamic values, {bool defaultToNull = true}) {
     final list = tables.putIfAbsent(table, () => []);
+    Map<String, dynamic> normalizeRow(Map raw) {
+      final row = Map<String, dynamic>.from(raw);
+      if (table == 'group_messages') {
+        row.putIfAbsent(
+          'id',
+          () => 'srv_${DateTime.now().microsecondsSinceEpoch}_${list.length}',
+        );
+        row.putIfAbsent('created_at', () => DateTime.now().toUtc().toIso8601String());
+      }
+      return row;
+    }
+
     if (values is List) {
-      list.addAll(values.map((e) => Map<String, dynamic>.from(e as Map)));
+      list.addAll(values.map((e) => normalizeRow(e as Map)));
     } else if (values is Map) {
-      list.add(Map<String, dynamic>.from(values));
+      list.add(normalizeRow(values));
     }
     return _FullMockFilterBuilder(
       table: table,
@@ -115,6 +127,7 @@ class _FullMockFilterBuilder
   final List<bool Function(Map<String, dynamic>)> predicates;
   final String? orderColumn;
   final bool orderAscending;
+  final int? limitCount;
   final bool shouldThrow;
 
   _FullMockFilterBuilder({
@@ -125,6 +138,7 @@ class _FullMockFilterBuilder
     this.predicates = const [],
     this.orderColumn,
     this.orderAscending = true,
+    this.limitCount,
     this.shouldThrow = false,
   });
 
@@ -150,6 +164,9 @@ class _FullMockFilterBuilder
             final bv = b[orderColumn]?.toString() ?? '';
             return orderAscending ? av.compareTo(bv) : bv.compareTo(av);
           });
+        }
+        if (limitCount != null && matched.length > limitCount!) {
+          return matched.sublist(0, limitCount!);
         }
         return matched;
       case _QueryMode.update:
@@ -183,6 +200,7 @@ class _FullMockFilterBuilder
       predicates: [...predicates, predicate],
       orderColumn: orderColumn,
       orderAscending: orderAscending,
+      limitCount: limitCount,
       shouldThrow: shouldThrow,
     );
   }
@@ -193,6 +211,18 @@ class _FullMockFilterBuilder
     Object value,
   ) {
     return _withPredicate((row) => row[column] == value);
+  }
+
+  @override
+  PostgrestFilterBuilder<List<Map<String, dynamic>>> lt(
+    String column,
+    Object value,
+  ) {
+    return _withPredicate((row) {
+      final raw = row[column];
+      if (raw == null) return false;
+      return raw.toString().compareTo(value.toString()) < 0;
+    });
   }
 
   @override
@@ -219,6 +249,25 @@ class _FullMockFilterBuilder
       predicates: predicates,
       orderColumn: column,
       orderAscending: ascending,
+      limitCount: limitCount,
+      shouldThrow: shouldThrow,
+    );
+  }
+
+  @override
+  PostgrestTransformBuilder<List<Map<String, dynamic>>> limit(
+    int count, {
+    String? referencedTable,
+  }) {
+    return _FullMockFilterBuilder(
+      table: table,
+      tables: tables,
+      mode: mode,
+      updateValues: updateValues,
+      predicates: predicates,
+      orderColumn: orderColumn,
+      orderAscending: orderAscending,
+      limitCount: count,
       shouldThrow: shouldThrow,
     );
   }
@@ -370,11 +419,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Only the last 2 messages of Alpha Group are displayed
+      // Only the last 2 messages of Alpha Group are displayed (resolved via profile display_name)
       expect(find.text('Alpha Group — Chat'), findsOneWidget);
-      expect(find.text('amorgan: First msg'), findsNothing);
-      expect(find.text('amorgan: Second msg'), findsOneWidget);
-      expect(find.text('amorgan: Third msg'), findsOneWidget);
+      expect(find.text('Arthur: First msg'), findsNothing);
+      expect(find.text('Arthur: Second msg'), findsOneWidget);
+      expect(find.text('Arthur: Third msg'), findsOneWidget);
       expect(find.text('Maya: Did anyone solve Q4?'), findsNothing);
       expect(find.text('Owl: Hint — try the chain rule'), findsNothing);
       expect(find.text('Message…'), findsNothing);
@@ -396,7 +445,7 @@ void main() {
 
       expect(find.text('Alpha Group'), findsNothing);
       expect(find.text('Beta Group — Chat'), findsOneWidget);
-      expect(find.text('amorgan: Beta hello'), findsOneWidget);
+      expect(find.text('Arthur: Beta hello'), findsOneWidget);
     });
   });
 

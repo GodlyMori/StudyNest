@@ -268,7 +268,6 @@ void main() {
         description: 'Test group',
         createdBy: user1,
         memberCount: 2,
-        onlineCount: 2,
         isPublic: true,
         isJoined: true,
       );
@@ -311,7 +310,6 @@ void main() {
         subject: 'Calculus',
         description: 'Test group',
         memberCount: 3,
-        onlineCount: 2,
         isPublic: true,
         isJoined: true,
       );

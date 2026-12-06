@@ -5,7 +5,6 @@ class StudyGroup {
   final String description;
   final String? createdBy;
   final int memberCount;
-  final int onlineCount;
   final bool isPublic;
   final bool isJoined;
 
@@ -16,7 +15,6 @@ class StudyGroup {
     this.description = '',
     this.createdBy,
     this.memberCount = 1,
-    this.onlineCount = 1,
     this.isPublic = true,
     this.isJoined = false,
   });
@@ -28,7 +26,6 @@ class StudyGroup {
     String? description,
     String? createdBy,
     int? memberCount,
-    int? onlineCount,
     bool? isPublic,
     bool? isJoined,
   }) {
@@ -39,7 +36,6 @@ class StudyGroup {
       description: description ?? this.description,
       createdBy: createdBy ?? this.createdBy,
       memberCount: memberCount ?? this.memberCount,
-      onlineCount: onlineCount ?? this.onlineCount,
       isPublic: isPublic ?? this.isPublic,
       isJoined: isJoined ?? this.isJoined,
     );
@@ -52,7 +48,6 @@ class StudyGroup {
         'description': description,
         'created_by': createdBy,
         'member_count': memberCount,
-        'online_count': onlineCount,
         'is_public': isPublic,
         'is_joined': isJoined,
       };
@@ -64,7 +59,6 @@ class StudyGroup {
         description: json['description'] as String? ?? '',
         createdBy: json['created_by'] as String?,
         memberCount: json['member_count'] as int? ?? 1,
-        onlineCount: json['online_count'] as int? ?? 1,
         isPublic: json['is_public'] as bool? ?? true,
         isJoined: json['is_joined'] as bool? ?? false,
       );

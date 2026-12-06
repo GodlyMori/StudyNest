@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
-import '../../data/study_materials.dart';
 import '../../models/group_challenge.dart';
 import '../../models/study_group.dart';
 import '../../models/group_member.dart';
 import '../../models/group_message.dart';
 import '../../services/group_extras_service.dart';
 import '../../services/group_service.dart';
-import '../materials/material_detail_screen.dart';
 import '../quiz/quiz_screen.dart';
 import 'find_users_screen.dart';
 import 'group_chat_screen.dart';
@@ -58,10 +56,27 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   }
 
   Future<void> _handleJoin() async {
-    await GroupService.joinGroup(_group.id);
-    if (mounted) {
+    try {
+      final joined = await GroupService.joinGroup(_group.id);
+      if (!mounted) return;
+      if (!joined) {
+        setState(() {
+          _group = _group.copyWith(isJoined: true);
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Already a member'),
+            backgroundColor: AppColors.textSecondary,
+          ),
+        );
+        return;
+      }
+
       setState(() {
-        _group = _group.copyWith(isJoined: true, memberCount: _group.memberCount + 1);
+        _group = _group.copyWith(
+          isJoined: true,
+          memberCount: _group.memberCount + 1,
+        );
       });
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -77,6 +92,14 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
             groupId: _group.id,
             groupName: _group.name,
           ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not join group: $e'),
+          backgroundColor: AppColors.error,
         ),
       );
     }
@@ -268,19 +291,29 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                   onPressed: () async {
                     final messenger = ScaffoldMessenger.of(context);
                     Navigator.pop(context);
-                    await GroupExtrasService.createChallenge(
-                      groupId: _group.id,
-                      subject: selectedSubject,
-                      questionCount: selectedCount,
-                    );
-                    if (!mounted) return;
-                    await _loadGroupData();
-                    messenger.showSnackBar(
-                      const SnackBar(
-                        content: Text('Challenge created! Share it with your group.'),
-                        backgroundColor: AppColors.success,
-                      ),
-                    );
+                    try {
+                      await GroupExtrasService.createChallenge(
+                        groupId: _group.id,
+                        subject: selectedSubject,
+                        questionCount: selectedCount,
+                      );
+                      if (!mounted) return;
+                      await _loadGroupData();
+                      messenger.showSnackBar(
+                        const SnackBar(
+                          content: Text('Challenge created! Share it with your group.'),
+                          backgroundColor: AppColors.success,
+                        ),
+                      );
+                    } catch (e) {
+                      if (!mounted) return;
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text('Could not create challenge: $e'),
+                          backgroundColor: AppColors.error,
+                        ),
+                      );
+                    }
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
@@ -302,6 +335,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   }
 
   Future<void> _takeChallenge(GroupChallenge challenge) async {
+    String? attemptError;
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -310,17 +344,29 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           targetQuestionCount: challenge.questionCount,
           isAdaptive: false,
           onQuizCompleted: (score, total) async {
-            await GroupExtrasService.recordChallengeAttempt(
-              groupId: _group.id,
-              challengeId: challenge.id,
-              score: score,
-              total: total,
-            );
+            try {
+              await GroupExtrasService.recordChallengeAttempt(
+                groupId: _group.id,
+                challengeId: challenge.id,
+                score: score,
+                total: total,
+              );
+            } catch (e) {
+              attemptError = e.toString();
+            }
           },
         ),
       ),
     );
     await _loadGroupData();
+    if (attemptError != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not record challenge attempt: $attemptError'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
   }
 
   Widget _buildLeaderboardRow(GroupLeaderboardEntry entry, int rank) {
@@ -536,8 +582,6 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final sharedMaterials = StudyMaterialBank.getMaterials();
-
     return Scaffold(
       backgroundColor: context.scaffoldBackgroundColor,
       appBar: AppBar(
@@ -603,25 +647,13 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                                   ),
                                 ),
                               ),
-                              Row(
-                                children: [
-                                  Container(
-                                    width: 8,
-                                    height: 8,
-                                    decoration: const BoxDecoration(
-                                      color: AppColors.success,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    '${_group.onlineCount} online',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textSecondary,
-                                    ),
-                                  ),
-                                ],
+                              Text(
+                                '${_group.memberCount} ${_group.memberCount == 1 ? 'member' : 'members'}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                             ],
                           ),
@@ -809,77 +841,6 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                       ..._challenges.map((challenge) => _buildChallengeCard(challenge)),
 
                     const SizedBox(height: 24),
-
-                    // Shared Materials Section
-                    Text(
-                      'Shared Materials',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
-                        color: context.textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    ...sharedMaterials.take(2).map((material) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 10.0),
-                        child: Material(
-                          color: context.cardColor,
-                          borderRadius: BorderRadius.circular(16),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(16),
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => MaterialDetailScreen(material: material),
-                                ),
-                              );
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: context.borderColor),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.description_outlined, color: AppColors.primary),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          material.title,
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600,
-                                            color: context.textColor,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          material.meta,
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: AppColors.textSecondary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const Icon(Icons.arrow_forward_ios, size: 14, color: AppColors.textSecondary),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-
-                    const SizedBox(height: 20),
 
                     // Chat Preview Section (tapping opens GroupChatScreen)
                     Row(

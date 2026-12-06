@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
+import '../../models/study_group.dart';
 import '../../models/user_profile_summary.dart';
 import '../../services/group_service.dart';
+import '../../services/supabase_service.dart';
 
 class FindUsersScreen extends StatefulWidget {
   final String? groupId;
@@ -22,14 +24,37 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
   final _searchController = TextEditingController();
   Timer? _debounce;
   List<UserProfileSummary> _users = [];
+  List<StudyGroup> _myGroups = [];
+  String? _selectedGroupId;
+  String? _selectedGroupName;
   final Set<String> _invitedUserIds = {};
   bool _isLoading = false;
   String _lastQuery = '';
 
+  bool get _isSignedIn =>
+      SupabaseService.instance.isInitialized &&
+      SupabaseService.instance.currentUser != null;
+
+  bool get _hasSelectedGroup =>
+      _selectedGroupId != null && _selectedGroupId!.trim().isNotEmpty;
+
   @override
   void initState() {
     super.initState();
+    _selectedGroupId = widget.groupId;
+    _selectedGroupName = widget.groupName;
+    if (!_hasSelectedGroup) {
+      _loadMyGroups();
+    }
     _loadInitialUsers();
+  }
+
+  Future<void> _loadMyGroups() async {
+    final groups = await GroupService.getMyGroups();
+    if (!mounted) return;
+    setState(() {
+      _myGroups = groups;
+    });
   }
 
   @override
@@ -44,7 +69,9 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
     final results = await GroupService.searchUsers('a'); // initial suggestions
     if (mounted) {
       setState(() {
-        _users = results.isNotEmpty ? results : GroupService.defaultRegisteredUsers;
+        _users = (results.isNotEmpty || _isSignedIn)
+            ? results
+            : GroupService.defaultRegisteredUsers;
         _isLoading = false;
       });
     }
@@ -68,7 +95,9 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
       final initial = await GroupService.searchUsers('a');
       if (mounted) {
         setState(() {
-          _users = initial.isNotEmpty ? initial : GroupService.defaultRegisteredUsers;
+          _users = (initial.isNotEmpty || _isSignedIn)
+              ? initial
+              : GroupService.defaultRegisteredUsers;
           _isLoading = false;
         });
       }
@@ -90,8 +119,19 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
   }
 
   Future<void> _inviteUser(UserProfileSummary user) async {
-    final gId = widget.groupId ?? 'group_calc_crew';
-    final gName = widget.groupName ?? 'Calculus Crew';
+    final gId = _selectedGroupId?.trim() ?? '';
+    final gName = _selectedGroupName?.trim() ?? '';
+    if (gId.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please select a study group before inviting users.'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+      return;
+    }
 
     try {
       await GroupService.inviteUser(
@@ -207,13 +247,74 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
 
             const SizedBox(height: 12),
 
+            if (widget.groupId == null) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: _myGroups.isEmpty
+                    ? Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: context.cardColor,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: context.borderColor),
+                        ),
+                        child: const Text(
+                          'Join or create a study group first to send invites.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      )
+                    : DropdownButtonFormField<String>(
+                        value: _selectedGroupId,
+                        dropdownColor: context.cardColor,
+                        decoration: InputDecoration(
+                          labelText: 'Invite to group',
+                          hintText: 'Choose a study group',
+                          filled: true,
+                          fillColor: context.cardColor,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                        ),
+                        items: _myGroups
+                            .map(
+                              (g) => DropdownMenuItem<String>(
+                                value: g.id,
+                                child: Text(
+                                  g.name,
+                                  style: TextStyle(color: context.textColor),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (val) {
+                          if (val == null) return;
+                          final picked = _myGroups.firstWhere((g) => g.id == val);
+                          setState(() {
+                            _selectedGroupId = picked.id;
+                            _selectedGroupName = picked.name;
+                            _invitedUserIds.clear();
+                          });
+                        },
+                      ),
+              ),
+              const SizedBox(height: 12),
+            ],
+
             // Results List or Empty State
             Expanded(
               child: _isLoading
                   ? const Center(
                       child: CircularProgressIndicator(color: AppColors.primary),
                     )
-                  : _users.isEmpty && _lastQuery.isNotEmpty
+                  : _users.isEmpty
                       ? Center(
                           child: Padding(
                             padding: const EdgeInsets.all(28.0),
@@ -234,7 +335,9 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
                                 ),
                                 const SizedBox(height: 16),
                                 Text(
-                                  'No students match your search',
+                                  _lastQuery.isNotEmpty
+                                      ? 'No students match your search'
+                                      : 'No users found',
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
@@ -244,33 +347,38 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  'We couldn\'t find any registered student named "$_lastQuery".',
+                                  _lastQuery.isNotEmpty
+                                      ? 'We couldn\'t find any registered student named "$_lastQuery".'
+                                      : 'Try searching by student name.',
                                   style: const TextStyle(
                                     fontSize: 13,
                                     color: AppColors.textSecondary,
                                   ),
                                   textAlign: TextAlign.center,
                                 ),
-                                const SizedBox(height: 20),
-                                ElevatedButton(
-                                  onPressed: _clearSearch,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.primary,
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
+                                if (_lastQuery.isNotEmpty) ...[
+                                  const SizedBox(height: 20),
+                                  ElevatedButton(
+                                    onPressed: _clearSearch,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppColors.primary,
+                                      foregroundColor: Colors.white,
+                                      minimumSize: Size.zero,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 20,
+                                        vertical: 10,
+                                      ),
                                     ),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 20,
-                                      vertical: 10,
+                                    child: Semantics(
+                                      button: true,
+                                      label: 'Clear search',
+                                      child: const Text('Clear search'),
                                     ),
                                   ),
-                                  child: Semantics(
-                                    button: true,
-                                    label: 'Clear search',
-                                    child: const Text('Clear search'),
-                                  ),
-                                ),
+                                ],
                               ],
                             ),
                           ),
@@ -335,6 +443,11 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
                                             label: '${user.name} already invited',
                                             child: OutlinedButton(
                                               style: OutlinedButton.styleFrom(
+                                                minimumSize: Size.zero,
+                                                padding: const EdgeInsets.symmetric(
+                                                  horizontal: 12,
+                                                  vertical: 8,
+                                                ),
                                                 shape: RoundedRectangleBorder(
                                                   borderRadius: BorderRadius.circular(12),
                                                 ),
@@ -357,33 +470,35 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
                                               ),
                                             ),
                                           )
-                                        : ElevatedButton(
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor: AppColors.accent,
-                                              foregroundColor: AppColors.textDark,
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius: BorderRadius.circular(12),
-                                              ),
-                                              elevation: 0,
-                                              minimumSize: Size.zero,
-                                              padding: const EdgeInsets.symmetric(
-                                                horizontal: 16,
-                                                vertical: 8,
-                                              ),
-                                            ),
-                                            onPressed: () => _inviteUser(user),
-                                            child: Semantics(
-                                              button: true,
-                                              label: 'Invite ${user.name}',
-                                              child: const Text(
-                                                'Invite',
-                                                style: TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.bold,
+                                        : _hasSelectedGroup
+                                            ? ElevatedButton(
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor: AppColors.accent,
+                                                  foregroundColor: AppColors.textDark,
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius: BorderRadius.circular(12),
+                                                  ),
+                                                  elevation: 0,
+                                                  minimumSize: Size.zero,
+                                                  padding: const EdgeInsets.symmetric(
+                                                    horizontal: 16,
+                                                    vertical: 8,
+                                                  ),
                                                 ),
-                                              ),
-                                            ),
-                                          ),
+                                                onPressed: () => _inviteUser(user),
+                                                child: Semantics(
+                                                  button: true,
+                                                  label: 'Invite ${user.name}',
+                                                  child: const Text(
+                                                    'Invite',
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight: FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                ),
+                                              )
+                                            : const SizedBox.shrink(),
                                   ],
                                 ),
                               ),

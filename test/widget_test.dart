@@ -763,7 +763,7 @@ void main() {
     expect(find.text('Maya Santos'), findsNothing);
     expect(find.text('Jonas Reyes'), findsNothing);
     expect(find.text('Sofia Cruz'), findsNothing);
-    expect(find.text('Shared Materials'), findsOneWidget);
+    expect(find.text('Shared Materials'), findsNothing);
     expect(find.text('Chat Preview'), findsOneWidget);
   });
 
@@ -771,7 +771,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
       const MaterialApp(
-        home: FindUsersScreen(),
+        home: FindUsersScreen(
+          groupId: 'group_calc_crew',
+          groupName: 'Calculus Crew',
+        ),
       ),
     );
     await tester.pumpAndSettle();

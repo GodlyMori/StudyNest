@@ -71,14 +71,28 @@ class _StudyGroupsScreenState extends State<StudyGroupsScreen> {
   }
 
   Future<void> _handleJoin(StudyGroup group) async {
-    await GroupService.joinGroup(group.id);
-    await _loadData();
-    if (mounted) {
+    try {
+      final joined = await GroupService.joinGroup(group.id);
+      await _loadData();
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Joined "${group.name}"! Added to My Groups.'),
-          backgroundColor: AppColors.success,
+          content: Text(
+            joined
+                ? 'Joined "${group.name}"! Added to My Groups.'
+                : 'Already a member',
+          ),
+          backgroundColor: joined ? AppColors.success : AppColors.textSecondary,
           duration: const Duration(seconds: 2),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not join group: $e'),
+          backgroundColor: AppColors.error,
+          duration: const Duration(seconds: 3),
         ),
       );
     }
@@ -110,7 +124,12 @@ class _StudyGroupsScreenState extends State<StudyGroupsScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => const FindUsersScreen(),
+        builder: (context) => _myGroups.length == 1
+            ? FindUsersScreen(
+                groupId: _myGroups.first.id,
+                groupName: _myGroups.first.name,
+              )
+            : const FindUsersScreen(),
       ),
     );
     await _loadData();
@@ -288,8 +307,8 @@ class _StudyGroupsScreenState extends State<StudyGroupsScreen> {
                       padding: const EdgeInsets.only(bottom: 12.0),
                       child: _buildGroupCard(
                         title: group.name,
-                        subtitle: '${group.memberCount} members • ${group.onlineCount} online',
-                        statusColor: AppColors.success,
+                        subtitle:
+                            '${group.memberCount} ${group.memberCount == 1 ? 'member' : 'members'}',
                         onTap: () => _openGroupDetail(group),
                       ),
                     );
@@ -581,7 +600,6 @@ class _StudyGroupsScreenState extends State<StudyGroupsScreen> {
   Widget _buildGroupCard({
     required String title,
     required String subtitle,
-    required Color statusColor,
     required VoidCallback onTap,
   }) {
     return Semantics(
@@ -599,46 +617,42 @@ class _StudyGroupsScreenState extends State<StudyGroupsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: context.borderColor),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: context.textColor,
+              border: Border.all(color: context.borderColor),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: context.textColor,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textSecondary,
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: statusColor,
-                  shape: BoxShape.circle,
+                  ],
                 ),
-              ),
-            ],
+                const Icon(
+                  Icons.chevron_right,
+                  color: AppColors.textSecondary,
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
     );
   }
 }

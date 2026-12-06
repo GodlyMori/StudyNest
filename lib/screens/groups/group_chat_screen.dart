@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
-import '../../constants/app_assets.dart';
 import '../../models/group_message.dart';
 import '../../services/group_service.dart';
 import '../../services/network_service.dart';
@@ -13,8 +12,8 @@ class GroupChatScreen extends StatefulWidget {
 
   const GroupChatScreen({
     super.key,
-    this.groupId = 'group_calc_crew',
-    this.groupName = 'Calculus Crew',
+    required this.groupId,
+    required this.groupName,
   });
 
   @override
@@ -22,15 +21,25 @@ class GroupChatScreen extends StatefulWidget {
 }
 
 class _GroupChatScreenState extends State<GroupChatScreen> {
+  static const int _pageSize = 50;
+
   final _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   List<GroupMessage> _messages = [];
   StreamSubscription<GroupMessage>? _streamSubscription;
   bool _isLoading = true;
+  bool _hasMoreOlder = false;
+  bool _isLoadingOlder = false;
+
+  bool get _hasValidGroup => widget.groupId.trim().isNotEmpty;
 
   @override
   void initState() {
     super.initState();
+    if (!_hasValidGroup) {
+      _isLoading = false;
+      return;
+    }
     _loadInitialMessages();
     _subscribeToRealtime();
   }
@@ -38,20 +47,47 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
   @override
   void dispose() {
     _streamSubscription?.cancel();
+    if (_hasValidGroup) {
+      unawaited(GroupService.releaseMessageStream(widget.groupId));
+    }
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
   Future<void> _loadInitialMessages() async {
-    final msgs = await GroupService.getGroupMessages(widget.groupId);
+    final msgs = await GroupService.getGroupMessages(
+      widget.groupId,
+      limit: _pageSize,
+    );
     if (mounted) {
       setState(() {
         _messages = msgs;
+        _hasMoreOlder = msgs.length >= _pageSize;
         _isLoading = false;
       });
       _scrollToBottom();
     }
+  }
+
+  Future<void> _loadOlderMessages() async {
+    if (_isLoadingOlder || _messages.isEmpty) return;
+    setState(() => _isLoadingOlder = true);
+    final older = await GroupService.getGroupMessages(
+      widget.groupId,
+      limit: _pageSize,
+      before: _messages.first.createdAt,
+    );
+    if (!mounted) return;
+    setState(() {
+      var merged = List<GroupMessage>.from(older);
+      for (final existing in _messages) {
+        merged = GroupService.mergeMessageEcho(merged, existing);
+      }
+      _messages = merged;
+      _hasMoreOlder = older.length >= _pageSize;
+      _isLoadingOlder = false;
+    });
   }
 
   void _subscribeToRealtime() {
@@ -59,10 +95,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
     _streamSubscription = stream.listen((newMsg) {
       if (mounted) {
         setState(() {
-          // Avoid duplicate by id
-          if (!_messages.any((m) => m.id == newMsg.id)) {
-            _messages.add(newMsg);
-          }
+          _messages = GroupService.mergeMessageEcho(_messages, newMsg);
         });
         _scrollToBottom();
       }
@@ -82,6 +115,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
   }
 
   Future<void> _sendMessage() async {
+    if (!_hasValidGroup) return;
     final text = _messageController.text.trim();
     if (text.isEmpty) return;
 
@@ -101,18 +135,30 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
 
     _messageController.clear();
 
-    final sentMsg = await GroupService.sendMessage(
-      groupId: widget.groupId,
-      content: text,
-    );
+    try {
+      final sentMsg = await GroupService.sendMessage(
+        groupId: widget.groupId,
+        content: text,
+      );
 
-    if (mounted) {
-      setState(() {
-        if (!_messages.any((m) => m.id == sentMsg.id)) {
-          _messages.add(sentMsg);
-        }
-      });
-      _scrollToBottom();
+      if (mounted) {
+        setState(() {
+          _messages = GroupService.mergeMessageEcho(_messages, sentMsg);
+        });
+        _scrollToBottom();
+      }
+    } catch (e) {
+      if (!mounted) return;
+      if (_messageController.text.isEmpty) {
+        _messageController.text = text;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not send message: $e'),
+          backgroundColor: AppColors.error,
+          duration: const Duration(seconds: 3),
+        ),
+      );
     }
   }
 
@@ -139,7 +185,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              widget.groupName,
+              _hasValidGroup ? widget.groupName : 'Group Chat',
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.bold,
@@ -157,7 +203,22 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
           ],
         ),
       ),
-      body: Column(
+      body: !_hasValidGroup
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 32),
+                child: Text(
+                  'No study group selected. Open a group first to view its chat.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            )
+          : Column(
         children: [
           Expanded(
             child: _isLoading
@@ -191,60 +252,26 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                     : ListView.builder(
                     controller: _scrollController,
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    itemCount: _messages.length,
+                    itemCount: _messages.length + (_hasMoreOlder ? 1 : 0),
                     itemBuilder: (context, index) {
-                      final msg = _messages[index];
-                      final isMe = msg.isMe;
-                      final isOwl = msg.isOwl;
-
-                      if (isOwl) {
-                        return Container(
-                          margin: const EdgeInsets.symmetric(vertical: 8),
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: AppColors.surfaceDark,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Image.asset(
-                                AppAssets.owlThinking,
-                                width: 32,
-                                height: 32,
-                                excludeFromSemantics: true,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    const Icon(Icons.school, color: AppColors.accent, size: 28),
+                      if (_hasMoreOlder && index == 0) {
+                        return Center(
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: TextButton(
+                              onPressed: _isLoadingOlder ? null : _loadOlderMessages,
+                              child: Text(
+                                _isLoadingOlder
+                                    ? 'Loading earlier messages…'
+                                    : 'Load older messages',
                               ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      msg.senderName,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.accent,
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      msg.content,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 13,
-                                        height: 1.3,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         );
                       }
+                      final msgIndex = _hasMoreOlder ? index - 1 : index;
+                      final msg = _messages[msgIndex];
+                      final isMe = msg.isMe;
 
                       return Align(
                         alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,

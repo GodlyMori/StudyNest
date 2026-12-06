@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/group_challenge.dart';
 import '../models/group_member.dart';
+import 'group_service.dart';
 import 'guest_score_service.dart';
 import 'network_service.dart';
 import 'supabase_service.dart';
@@ -246,7 +247,7 @@ class GroupExtrasService {
     return localChallenges;
   }
 
-  /// Creates a new challenge in the study group.
+  /// Creates a new challenge in the study group (Supabase-first when signed in).
   static Future<GroupChallenge> createChallenge({
     required String groupId,
     required String subject,
@@ -255,11 +256,12 @@ class GroupExtrasService {
     String? creatorName,
   }) async {
     final now = DateTime.now().toUtc();
-    final uid = creatorId ??
-        SupabaseService.instance.currentUser?.id ??
-        'current_user';
+    final currentUser = SupabaseService.instance.currentUser;
+    final isSignedIn =
+        SupabaseService.instance.isInitialized && currentUser != null;
+    final uid = creatorId ?? currentUser?.id ?? 'current_user';
     final name = creatorName ??
-        SupabaseService.instance.currentUser?.userMetadata?['display_name'] ??
+        currentUser?.userMetadata?['display_name'] ??
         'You';
 
     final challenge = GroupChallenge(
@@ -273,32 +275,34 @@ class GroupExtrasService {
       attempts: const [],
     );
 
-    final all = await getChallenges(groupId);
-    all.insert(0, challenge);
-    await _saveChallengesLocally(groupId, all);
-
-    if (SupabaseService.instance.isInitialized &&
-        SupabaseService.instance.currentUser != null &&
-        await NetworkService.isOnline()) {
-      try {
-        await SupabaseService.instance.client.from('group_challenges').insert({
-          'id': challenge.id,
-          'group_id': challenge.groupId,
-          'creator_id': challenge.creatorId,
-          'creator_name': challenge.creatorName,
-          'subject': challenge.subject,
-          'question_count': challenge.questionCount,
-          'created_at': challenge.createdAt.toIso8601String(),
-        });
-      } catch (e) {
-        debugPrint('Supabase createChallenge error: $e');
+    if (isSignedIn) {
+      if (!await NetworkService.isOnline()) {
+        throw const GroupActionException(
+          'You must be online to create a challenge.',
+        );
       }
+      await SupabaseService.instance.client.from('group_challenges').insert({
+        'id': challenge.id,
+        'group_id': challenge.groupId,
+        'creator_id': challenge.creatorId,
+        'creator_name': challenge.creatorName,
+        'subject': challenge.subject,
+        'question_count': challenge.questionCount,
+        'created_at': challenge.createdAt.toIso8601String(),
+      });
     }
+
+    final all = await getChallenges(groupId);
+    if (!all.any((c) => c.id == challenge.id)) {
+      all.insert(0, challenge);
+    }
+    await _saveChallengesLocally(groupId, all);
 
     return challenge;
   }
 
   /// Records an attempt at a challenge and ranks it on the challenge board.
+  /// If missing locally, fetches the challenge from Supabase; throws if it does not exist.
   static Future<ChallengeAttempt> recordChallengeAttempt({
     required String groupId,
     required String challengeId,
@@ -309,11 +313,12 @@ class GroupExtrasService {
     DateTime? completedAt,
   }) async {
     final now = (completedAt ?? DateTime.now()).toUtc();
-    final uid = userId ??
-        SupabaseService.instance.currentUser?.id ??
-        'current_user';
+    final currentUser = SupabaseService.instance.currentUser;
+    final isSignedIn =
+        SupabaseService.instance.isInitialized && currentUser != null;
+    final uid = userId ?? currentUser?.id ?? 'current_user';
     final name = userName ??
-        SupabaseService.instance.currentUser?.userMetadata?['display_name'] ??
+        currentUser?.userMetadata?['display_name'] ??
         'You';
     final percentage = total > 0 ? ((score / total) * 100).round() : 0;
 
@@ -329,46 +334,63 @@ class GroupExtrasService {
     );
 
     final all = await getChallenges(groupId);
-    final index = all.indexWhere((c) => c.id == challengeId);
-    if (index != -1) {
-      final currentChallenge = all[index];
-      final updatedAttempts = List<ChallengeAttempt>.from(currentChallenge.attempts)
-        ..add(attempt);
-
-      // Rank attempts descending by percentage/score
-      updatedAttempts.sort((a, b) => b.percentage.compareTo(a.percentage));
-
-      all[index] = currentChallenge.copyWith(attempts: updatedAttempts);
-      await _saveChallengesLocally(groupId, all);
-    }
-
-    // Also record score for the member's personal score history
-    if (index != -1) {
-      await recordMemberScore(
-        userId: uid,
-        subject: all[index].subject,
-        score: percentage,
-      );
-    }
-
-    if (SupabaseService.instance.isInitialized &&
-        SupabaseService.instance.currentUser != null &&
+    var index = all.indexWhere((c) => c.id == challengeId);
+    if (index == -1 &&
+        SupabaseService.instance.isInitialized &&
         await NetworkService.isOnline()) {
-      try {
-        await SupabaseService.instance.client.from('challenge_attempts').insert({
-          'id': attempt.id,
-          'challenge_id': attempt.challengeId,
-          'user_id': attempt.userId,
-          'user_name': attempt.userName,
-          'score': attempt.score,
-          'total': attempt.total,
-          'percentage': attempt.percentage,
-          'completed_at': attempt.completedAt.toIso8601String(),
-        });
-      } catch (e) {
-        debugPrint('Supabase recordChallengeAttempt error: $e');
+      final remoteRows = await SupabaseService.instance.client
+          .from('group_challenges')
+          .select()
+          .eq('id', challengeId);
+      final list = remoteRows as List;
+      if (list.isNotEmpty) {
+        final cMap = Map<String, dynamic>.from(list.first as Map);
+        final aRows = await SupabaseService.instance.client
+            .from('challenge_attempts')
+            .select()
+            .eq('challenge_id', challengeId)
+            .order('score', ascending: false);
+        cMap['attempts'] = aRows as List;
+        all.insert(0, GroupChallenge.fromJson(cMap));
+        index = 0;
       }
     }
+
+    if (index == -1) {
+      throw const GroupActionException('Challenge not found.');
+    }
+
+    if (isSignedIn) {
+      if (!await NetworkService.isOnline()) {
+        throw const GroupActionException(
+          'You must be online to record a challenge attempt.',
+        );
+      }
+      await SupabaseService.instance.client.from('challenge_attempts').insert({
+        'id': attempt.id,
+        'challenge_id': attempt.challengeId,
+        'user_id': attempt.userId,
+        'user_name': attempt.userName,
+        'score': attempt.score,
+        'total': attempt.total,
+        'percentage': attempt.percentage,
+        'completed_at': attempt.completedAt.toIso8601String(),
+      });
+    }
+
+    final currentChallenge = all[index];
+    final updatedAttempts = List<ChallengeAttempt>.from(currentChallenge.attempts)
+      ..add(attempt);
+    updatedAttempts.sort((a, b) => b.percentage.compareTo(a.percentage));
+
+    all[index] = currentChallenge.copyWith(attempts: updatedAttempts);
+    await _saveChallengesLocally(groupId, all);
+
+    await recordMemberScore(
+      userId: uid,
+      subject: all[index].subject,
+      score: percentage,
+    );
 
     return attempt;
   }
