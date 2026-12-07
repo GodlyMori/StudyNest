@@ -201,52 +201,58 @@ class _LoginScreenState extends State<LoginScreen> {
         child: FocusTraversalGroup(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    width: 140,
-                    height: 140,
-                    child: Image.asset(
-                      AppAssets.owlSitting,
-                      fit: BoxFit.contain,
-                      alignment: Alignment.centerLeft,
-                      excludeFromSemantics: true,
-                      errorBuilder: (context, error, stackTrace) => const SizedBox(),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppSizes.contentMaxWidth,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                  Center(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
+                        ExcludeSemantics(
+                          child: SizedBox(
+                            key: const Key('login_owl_hero'),
+                            width: 108,
+                            height: 108,
+                            child: Image.asset(
+                              AppAssets.owlSitting,
+                              fit: BoxFit.contain,
+                              alignment: Alignment.center,
+                              excludeFromSemantics: true,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const SizedBox(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
                         Text(
                           'Welcome back',
+                          textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.bold,
                             color: context.textColor,
                           ),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 4),
                         Text(
                           'Log in to continue learning.',
+                          textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 14,
                             color: context.textSecondaryColor,
                           ),
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
 
-              const SizedBox(height: 24),
+                  const SizedBox(height: 16),
 
               // Email Field
               Text(
@@ -279,7 +285,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
 
               // Password Field (Frame 36 Error State: red border outline when error occurs)
               Text(
@@ -401,7 +407,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
 
               // Log In Button (Amber)
               StudyButton(
@@ -461,6 +467,8 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ],
           ),
+        ),
+        ),
         ),
         ),
       ),

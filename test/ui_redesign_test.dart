@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:study_nest/constants/app_assets.dart';
 import 'package:study_nest/ml/question_attempt.dart';
+import 'package:study_nest/screens/auth/login_screen.dart';
 import 'package:study_nest/screens/auth/welcome_screen.dart';
 import 'package:study_nest/screens/dashboard/home_screen.dart';
 import 'package:study_nest/services/mastery_service.dart';
@@ -96,6 +97,32 @@ void main() {
         expect(owlRect.height, greaterThanOrEqualTo(320));
         expect(owlRect.left, greaterThan(titleRect.right));
         expect(owlRect.left, greaterThan(ctaRect.right));
+      },
+    );
+
+    testWidgets(
+      'Login screen centers the Owl and Welcome back header text on 390x844 mobile',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+        await tester.pumpAndSettle();
+
+        final owlRect = tester.getRect(find.byKey(const Key('login_owl_hero')));
+        final titleRect = tester.getRect(find.text('Welcome back'));
+        final subtitleRect =
+            tester.getRect(find.text('Log in to continue learning.'));
+
+        expect(owlRect.center.dx, closeTo(195.0, 2.0));
+        expect(titleRect.center.dx, closeTo(195.0, 2.0));
+        expect(subtitleRect.center.dx, closeTo(195.0, 2.0));
+        expect(owlRect.bottom, lessThan(titleRect.top));
+        expect(titleRect.bottom, lessThan(subtitleRect.top));
       },
     );
   });
