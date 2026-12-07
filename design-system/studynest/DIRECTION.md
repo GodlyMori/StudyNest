@@ -41,17 +41,19 @@ Surfaces stay flat and quiet (`#FFFFFF` / `#26364F` dark) separated by `1px` bor
 **One-sentence concept:** An adaptive, single-decision study flow where the Pixel Owl frames what to do next and quiet, hairline-bordered cards get the student into a review in one tap.
 
 ```text
-WELCOME (dark, centered)             HOME (light/dark, Owl centered + cards left)
+WELCOME (dark, side-by-side)         HOME (light/dark, Owl centered + cards left)
 ┌─────────────────────────┐          ┌─────────────────────────┐
 │                         │          │ StudyNest        [mode] │
-│     ┌─────────────┐     │          │       ( Owl )           │
-│     │  200px Owl  │     │          │ ┌─────────────────────┐ │
-│     └─────────────┘     │          │ │ "2 reviews due."    │ │
-│   Study smarter, light  │          │ └─────────────────────┘ │
-│   Short adaptive blocks │          │ ┌─────────────────────┐ │
-│                         │          │ │ Next: Bio Ch. 4     │ │
-│ [  Take the diagnostic ]│          │ │ [ Start 5-min quiz ]│ │
-│ [     Sign in          ]│          │ └─────────────────────┘ │
+│ StudyNest   ┌─────────┐ │          │       ( Owl )           │
+│ Study       │         │ │          │ ┌─────────────────────┐ │
+│ smart,      │ 216+px  │ │          │ │ "2 reviews due."    │ │
+│ not hard.   │   Owl   │ │          │ └─────────────────────┘ │
+│             └─────────┘ │          │ ┌─────────────────────┐ │
+│ ┌─────────────────────┐ │          │ │ Next: Bio Ch. 4     │ │
+│ │  "Ready for check?" │ │          │ │ [ Start 5-min quiz ]│ │
+│ └─────────────────────┘ │          │ └─────────────────────┘ │
+│ [    Create account    ]│          │                         │
+│ [  Continue as guest   ]│          │                         │
 └─────────────────────────┘          └─────────────────────────┘
 ```
 

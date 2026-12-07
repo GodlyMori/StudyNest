@@ -21,9 +21,9 @@ void main() {
     RecommendationEngine.invalidateCache();
   });
 
-  group('Part 1 — Welcome screen declutter redesign', () {
+  group('Part 1 — Welcome screen side-by-side Owl hero layout', () {
     testWidgets(
-      'omits footer row/keys & second subtitle, keeps framed centered Owl and vertical order',
+      'places larger Owl hero on the right beside title/copy on 390x844 mobile without clipping',
       (tester) async {
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1.0;
@@ -35,7 +35,7 @@ void main() {
         await tester.pumpWidget(const MaterialApp(home: WelcomeScreen()));
         await tester.pumpAndSettle();
 
-        // Deleted footer row, keys, and second subtitle line
+        // Deleted legacy footer row and second subtitle line
         expect(find.byKey(const Key('welcome_footer_login')), findsNothing);
         expect(find.byKey(const Key('welcome_footer_register')), findsNothing);
         expect(find.byKey(const Key('welcome_footer_forgot')), findsNothing);
@@ -45,25 +45,10 @@ void main() {
           findsNothing,
         );
 
-        // Framed Owl hero: ~200px, unrotated (identity transforms only), centered, on-screen
+        // Side-by-side larger Owl stage on the right beside the StudyNest text column
         final owlFinder = find.byKey(const Key('welcome_owl_hero'));
         expect(owlFinder, findsOneWidget);
-        final owlTransforms = tester.widgetList<Transform>(
-          find.ancestor(of: owlFinder, matching: find.byType(Transform)),
-        );
-        expect(
-          owlTransforms.every((t) => t.transform == Matrix4.identity()),
-          isTrue,
-        );
         final owlRect = tester.getRect(owlFinder);
-        expect(owlRect.width, 200);
-        expect(owlRect.height, 200);
-        expect(owlRect.left, greaterThanOrEqualTo(0));
-        expect(owlRect.right, lessThanOrEqualTo(390));
-        expect(owlRect.top, greaterThanOrEqualTo(0));
-        expect((owlRect.left - (390 - owlRect.right)).abs(), lessThanOrEqualTo(1.0));
-
-        // Kept elements in exact top-to-bottom order
         final titleRect = tester.getRect(find.text('StudyNest'));
         final subtitleRect =
             tester.getRect(find.text('An intelligent, adaptive study companion'));
@@ -74,12 +59,43 @@ void main() {
         final loginRect =
             tester.getRect(find.text('Already have an account? Log in'));
 
-        expect(owlRect.bottom, lessThan(titleRect.top));
+        // Owl sits on-screen, beside text (title to the left of Owl), and larger vertically (> 200px)
+        expect(owlRect.height, greaterThan(200));
+        expect(owlRect.width, greaterThanOrEqualTo(168));
+        expect(owlRect.left, greaterThanOrEqualTo(titleRect.right));
+        expect(owlRect.right, lessThanOrEqualTo(390));
+        expect(owlRect.top, greaterThanOrEqualTo(0));
+
+        // Text stacks cleanly left-to-bottom while speech card & CTAs sit underneath
         expect(titleRect.bottom, lessThan(subtitleRect.top));
-        expect(subtitleRect.bottom, lessThan(cardRect.top));
+        expect(owlRect.bottom, lessThan(cardRect.top));
         expect(cardRect.bottom, lessThan(getStartedRect.top));
         expect(getStartedRect.bottom, lessThan(guestRect.top));
         expect(guestRect.bottom, lessThan(loginRect.top));
+      },
+    );
+
+    testWidgets(
+      'uses spacious side-by-side two-column showcase on 1280x800 desktop web',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(const MaterialApp(home: WelcomeScreen()));
+        await tester.pumpAndSettle();
+
+        final owlRect = tester.getRect(find.byKey(const Key('welcome_owl_hero')));
+        final titleRect = tester.getRect(find.text('StudyNest'));
+        final ctaRect = tester.getRect(find.text('Create account'));
+
+        expect(owlRect.width, greaterThanOrEqualTo(320));
+        expect(owlRect.height, greaterThanOrEqualTo(320));
+        expect(owlRect.left, greaterThan(titleRect.right));
+        expect(owlRect.left, greaterThan(ctaRect.right));
       },
     );
   });

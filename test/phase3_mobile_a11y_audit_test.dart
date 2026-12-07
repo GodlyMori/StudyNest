@@ -9,6 +9,7 @@ import 'package:study_nest/models/study_session.dart';
 import 'package:study_nest/screens/auth/forgot_password_screen.dart';
 import 'package:study_nest/screens/auth/login_screen.dart';
 import 'package:study_nest/screens/auth/register_screen.dart';
+import 'package:study_nest/screens/auth/welcome_screen.dart';
 import 'package:study_nest/screens/groups/study_groups_screen.dart';
 import 'package:study_nest/screens/materials/flashcard_study_screen.dart';
 import 'package:study_nest/screens/materials/materials_screen.dart';
@@ -412,6 +413,22 @@ void main() {
         find.byType(AnimatedContainer).first,
       );
       expect(flashAnim.duration, Duration.zero);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          theme: AppTheme.lightTheme,
+          home: MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: const WelcomeScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      final welcomeFade = tester.widget<FadeTransition>(
+        find.byType(FadeTransition).first,
+      );
+      expect(welcomeFade.opacity.value, 1.0);
     });
 
     testWidgets('PlannerScreen uses lazy SliverList for long session lists (> 15 items)',

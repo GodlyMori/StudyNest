@@ -38,8 +38,10 @@ class AppSizes {
   static const double buttonMinHeight = 52.0;
   static const double touchTargetIos = 44.0;
   static const double touchTargetAndroid = 48.0;
-  static const double owlHeroWelcome = 200.0;
+  static const double owlHeroWelcome = 216.0;
+  static const double owlHeroWelcomeWide = 340.0;
   static const double contentMaxWidth = 640.0;
+  static const double welcomeMaxWidth = 1020.0;
 }
 
 /// Subtle motion durations (Motion 3/10).
