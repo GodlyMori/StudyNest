@@ -425,10 +425,14 @@ void main() {
         ),
       );
       await tester.pump();
-      final welcomeFade = tester.widget<FadeTransition>(
-        find.byType(FadeTransition).first,
+      final owlImage = find.descendant(
+        of: find.byKey(const Key('welcome_owl_hero')),
+        matching: find.byType(Image),
       );
-      expect(welcomeFade.opacity.value, 1.0);
+      final immediateDy = tester.getTopLeft(owlImage).dy;
+      final settlePumps = await tester.pumpAndSettle();
+      expect(settlePumps, 1);
+      expect(tester.getTopLeft(owlImage).dy, immediateDy);
     });
 
     testWidgets('PlannerScreen uses lazy SliverList for long session lists (> 15 items)',
