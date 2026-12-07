@@ -200,7 +200,7 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: FocusTraversalGroup(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
+            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 4.0),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
@@ -217,8 +217,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         ExcludeSemantics(
                           child: SizedBox(
                             key: const Key('login_owl_hero'),
-                            width: 108,
-                            height: 108,
+                            width: 96,
+                            height: 96,
                             child: Image.asset(
                               AppAssets.owlSitting,
                               fit: BoxFit.contain,
@@ -229,7 +229,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 6),
                         Text(
                           'Welcome back',
                           textAlign: TextAlign.center,
@@ -252,7 +252,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
 
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
 
               // Email Field
               Text(
@@ -285,7 +285,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
               // Password Field (Frame 36 Error State: red border outline when error occurs)
               Text(
@@ -366,7 +366,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ],
 
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
 
               // Forgot Password Link
               Align(
@@ -407,7 +407,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
               // Log In Button (Amber)
               StudyButton(
