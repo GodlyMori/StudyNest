@@ -6,12 +6,15 @@ import 'supabase_service.dart';
 /// and daily quiz goal progress.
 class StreakData {
   final int currentStreak;
-  final int freezesRemaining; // 0 or 1
+  final int freezesRemaining; // 0 or 1 (weekly free allowance)
   final bool canUseFreeze;
   final String? lastFreezeUsedDate;
   final List<String> frozenDates;
   final int todayQuizzesCompleted;
   final int dailyGoal;
+  final bool proBonusFreezeAvailable;
+  final bool proBonusFreezeUsedThisMonth;
+  final bool isPro;
 
   const StreakData({
     required this.currentStreak,
@@ -21,6 +24,9 @@ class StreakData {
     required this.frozenDates,
     required this.todayQuizzesCompleted,
     required this.dailyGoal,
+    this.proBonusFreezeAvailable = false,
+    this.proBonusFreezeUsedThisMonth = false,
+    this.isPro = false,
   });
 
   bool get isGoalMet => todayQuizzesCompleted >= dailyGoal;
@@ -32,7 +38,32 @@ class StreakService {
   static const String keyFrozenDates = 'study_streak_frozen_dates';
   static const String keyLastFreezeUsed = 'study_streak_last_freeze_used';
   static const String keyDailyGoal = 'settings_daily_quiz_goal';
+  static const String proBonusKeyPrefix = 'pro_freeze_bonus_used_';
   static const int defaultDailyGoal = 1;
+
+  static String _effectiveUserId([String? userId]) {
+    final resolved = userId ?? SupabaseService.instance.currentUser?.id;
+    return (resolved != null && resolved.trim().isNotEmpty)
+        ? resolved.trim()
+        : 'guest';
+  }
+
+  /// Key tracking whether [userId]'s monthly Pro bonus freeze was spent in [date]'s month.
+  static String proBonusUsedKeyFor(DateTime date, [String? userId]) {
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    return '$proBonusKeyPrefix${_effectiveUserId(userId)}_$y-$m';
+  }
+
+  /// Returns true if the Pro monthly bonus freeze has already been used in [now]'s calendar month.
+  static Future<bool> isProBonusUsedThisMonth({
+    String? userId,
+    DateTime? now,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = proBonusUsedKeyFor(now ?? DateTime.now(), userId);
+    return prefs.getBool(key) ?? false;
+  }
 
   /// Formats [date] to 'YYYY-MM-DD' in local time.
   static String formatDate(DateTime date) {
@@ -131,6 +162,8 @@ class StreakService {
   static Future<StreakData> computeStreakData({
     required List<DateTime> completedQuizTimestamps,
     DateTime? now,
+    bool isPro = false,
+    String? userId,
   }) async {
     final today = now ?? DateTime.now();
     final todayStr = formatDate(today);
@@ -152,8 +185,14 @@ class StreakService {
         isSameCalendarWeek(lastFreezeDate, today);
     final freezesRemaining = freezeUsedThisWeek ? 0 : 1;
 
+    // Check Pro monthly bonus allowance (1 extra freeze per calendar month, no banking)
+    final bonusUsedThisMonth = isPro
+        ? await isProBonusUsedThisMonth(userId: userId, now: today)
+        : false;
+    final proBonusFreezeAvailable = isPro && !bonusUsedThisMonth;
+
     // Streak can use freeze if:
-    // 1. Freeze is available this week.
+    // 1. Weekly freeze OR Pro monthly bonus freeze is available.
     // 2. Yesterday was missed and is not yet frozen.
     // 3. User had activity before yesterday (so spending a freeze protects a real streak).
     final yesterdayMissed = !activeDates.contains(yesterdayStr) &&
@@ -164,7 +203,9 @@ class StreakService {
         activeDates.any((d) => d.compareTo(yesterdayStr) < 0);
 
     final canUseFreeze =
-        freezesRemaining > 0 && yesterdayMissed && hasActivityBeforeYesterday;
+        (freezesRemaining > 0 || proBonusFreezeAvailable) &&
+            yesterdayMissed &&
+            hasActivityBeforeYesterday;
 
     final currentStreak = calculateStreak(
       activeDates: activeDates,
@@ -180,6 +221,9 @@ class StreakService {
       frozenDates: frozenDates.toList()..sort(),
       todayQuizzesCompleted: todayQuizzesCompleted,
       dailyGoal: dailyGoal,
+      proBonusFreezeAvailable: proBonusFreezeAvailable,
+      proBonusFreezeUsedThisMonth: isPro && bonusUsedThisMonth,
+      isPro: isPro,
     );
   }
 
@@ -202,7 +246,10 @@ class StreakService {
 
   /// Resolves finished quiz timestamps from storage to compute [StreakData].
   /// Counts one timestamp per completed quiz (never per question attempt).
-  static Future<StreakData> getCurrentStreakData([DateTime? now]) async {
+  static Future<StreakData> getCurrentStreakData([
+    DateTime? now,
+    bool isPro = false,
+  ]) async {
     final user = SupabaseService.instance.currentUser;
     final scores = await GuestScoreService.getScoresForUser(userId: user?.id);
 
@@ -216,23 +263,40 @@ class StreakService {
       }
     }
 
-    return computeStreakData(completedQuizTimestamps: timestamps, now: now);
+    return computeStreakData(
+      completedQuizTimestamps: timestamps,
+      now: now,
+      isPro: isPro,
+      userId: user?.id,
+    );
   }
 
-  /// Spends a weekly streak freeze for yesterday (or the specified [targetDate]).
+  /// Spends a streak freeze for yesterday (or the specified [targetDate]).
+  /// Spends the free weekly freeze first; if already used this week and
+  /// [isPro] is true with an unused monthly bonus, spends the monthly Pro bonus.
   /// Returns `true` if freeze was successfully spent, `false` if not allowed.
   static Future<bool> spendStreakFreeze({
     Set<String>? activeDates,
     List<DateTime>? completedQuizTimestamps,
     DateTime? targetDate,
     DateTime? now,
+    bool isPro = false,
+    String? userId,
   }) async {
     final today = now ?? DateTime.now();
     final lastFreezeDate = await getLastFreezeUsedDate();
 
-    // Check weekly allowance
-    if (lastFreezeDate != null && isSameCalendarWeek(lastFreezeDate, today)) {
-      return false; // Already used this week
+    final freezeUsedThisWeek =
+        lastFreezeDate != null && isSameCalendarWeek(lastFreezeDate, today);
+    final bonusUsedThisMonth = isPro
+        ? await isProBonusUsedThisMonth(userId: userId, now: today)
+        : true;
+
+    final canSpendWeekly = !freezeUsedThisWeek;
+    final canSpendBonus = freezeUsedThisWeek && isPro && !bonusUsedThisMonth;
+
+    if (!canSpendWeekly && !canSpendBonus) {
+      return false;
     }
 
     final dateToFreeze = targetDate ?? today.subtract(const Duration(days: 1));
@@ -260,7 +324,11 @@ class StreakService {
       await prefs.setStringList(keyFrozenDates, existingFrozen);
     }
 
-    await prefs.setString(keyLastFreezeUsed, today.toIso8601String());
+    if (canSpendWeekly) {
+      await prefs.setString(keyLastFreezeUsed, today.toIso8601String());
+    } else {
+      await prefs.setBool(proBonusUsedKeyFor(today, userId), true);
+    }
     return true;
   }
 }

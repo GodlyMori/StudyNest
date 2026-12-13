@@ -7,6 +7,7 @@ import '../../constants/app_assets.dart';
 import '../../theme/app_theme.dart';
 import '../../ml/bkt_mastery.dart';
 import '../../services/mastery_service.dart';
+import '../../services/pro_service.dart';
 import '../../services/recommendation_engine.dart';
 import '../../services/streak_service.dart';
 import '../../services/supabase_service.dart';
@@ -234,6 +235,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     assetPath: AppAssets.owlSitting,
     contextKey: 'initial',
   );
+  OllieLook _selectedLook = OllieLook.auto;
   bool _hasLoadedOnce = false;
 
   late final AnimationController _bobController;
@@ -277,7 +279,34 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       ),
     ]).animate(_popController);
 
+    ProService.lookNotifier.addListener(_onLookChanged);
+    ProService.entitlementNotifier.addListener(_onProChanged);
     _loadHomeData();
+  }
+
+  void _onLookChanged() {
+    if (!mounted) return;
+    final now = (widget.nowProvider ?? DateTime.now)();
+    setState(() {
+      _selectedLook = ProService.activeLookForCurrentUser(now);
+    });
+  }
+
+  void _onProChanged() {
+    if (!mounted) return;
+    final now = (widget.nowProvider ?? DateTime.now)();
+    final userId = SupabaseService.instance.currentUser?.id;
+    final isPro = ProService.activeEntitlementForCurrentUser(now) != null;
+    ProService.loadSelectedLook(
+      userId: userId,
+      isPro: isPro,
+      now: now,
+    ).then((look) {
+      if (!mounted) return;
+      setState(() {
+        _selectedLook = look;
+      });
+    });
   }
 
   @override
@@ -294,6 +323,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    ProService.lookNotifier.removeListener(_onLookChanged);
+    ProService.entitlementNotifier.removeListener(_onProChanged);
     _bobController.dispose();
     _popController.dispose();
     super.dispose();
@@ -308,17 +339,27 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   Future<void> _loadHomeData() async {
+    final now = (widget.nowProvider ?? DateTime.now)();
+    final userId = SupabaseService.instance.currentUser?.id;
+    final userScope = userId ?? 'guest';
     final userDisplay =
         await SupabaseService.instance.resolveActiveUserDisplay();
-    final streakData = await StreakService.getCurrentStreakData();
+    final proEntitlement = await ProService.loadEntitlement(
+      userId: userId,
+      now: now,
+    );
+    final isPro = proEntitlement?.isActiveAt(now) ?? false;
+    final selectedLook = await ProService.loadSelectedLook(
+      userId: userId,
+      isPro: isPro,
+      now: now,
+    );
+    final streakData = await StreakService.getCurrentStreakData(now, isPro);
     final totalXp = await XpService.getTotalXp();
     final recs = await RecommendationEngine.getRankedRecommendations();
     final due = await MasteryService.tracker.getDueTopics();
 
-    final userScope =
-        SupabaseService.instance.currentUser?.id ?? 'guest';
     final prefs = await SharedPreferences.getInstance();
-    final now = (widget.nowProvider ?? DateTime.now)();
     final todayKey =
         '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
 
@@ -370,6 +411,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         _recommendations = recs;
         _dueTopics = due;
         _currentPrompt = nextPrompt;
+        _selectedLook = selectedLook;
         _hasNotificationDot = showDot;
         _hasLoadedOnce = true;
       });
@@ -622,7 +664,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                 width: 88,
                                 height: 86,
                                 child: Image.asset(
-                                  _currentPrompt.assetPath,
+                                  _selectedLook.assetPath ??
+                                      _currentPrompt.assetPath,
                                   fit: BoxFit.contain,
                                   alignment: Alignment.center,
                                   errorBuilder: (context, error, stackTrace) =>

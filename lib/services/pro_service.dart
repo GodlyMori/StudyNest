@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../constants/app_assets.dart';
 import 'supabase_service.dart';
 
 enum ProPlan { monthly, yearly }
@@ -104,10 +105,111 @@ class ProEntitlement {
     'Dec',
   ];
 
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is ProEntitlement &&
+        other.isActive == isActive &&
+        other.plan == plan &&
+        other.startedAt == startedAt &&
+        other.renewalDate == renewalDate &&
+        other.cancelled == cancelled;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        isActive,
+        plan,
+        startedAt,
+        renewalDate,
+        cancelled,
+      );
+
   /// Formats [date] as "13 Dec 2026".
   static String formatDate(DateTime date) {
     final local = date.toLocal();
     return '${local.day} ${_months[local.month - 1]} ${local.year}';
+  }
+}
+
+enum OllieLook {
+  auto,
+  sitting,
+  waving,
+  celebrating,
+  reading,
+  thinking,
+  sleeping,
+  side,
+}
+
+extension OllieLookDetails on OllieLook {
+  String get id => name;
+
+  String get label {
+    switch (this) {
+      case OllieLook.auto:
+        return 'Auto';
+      case OllieLook.sitting:
+        return 'Sitting';
+      case OllieLook.waving:
+        return 'Waving';
+      case OllieLook.celebrating:
+        return 'Celebrating';
+      case OllieLook.reading:
+        return 'Reading';
+      case OllieLook.thinking:
+        return 'Thinking';
+      case OllieLook.sleeping:
+        return 'Sleeping';
+      case OllieLook.side:
+        return 'Side';
+    }
+  }
+
+  bool get isProOnly {
+    switch (this) {
+      case OllieLook.auto:
+      case OllieLook.sitting:
+      case OllieLook.waving:
+        return false;
+      case OllieLook.celebrating:
+      case OllieLook.reading:
+      case OllieLook.thinking:
+      case OllieLook.sleeping:
+      case OllieLook.side:
+        return true;
+    }
+  }
+
+  String? get assetPath {
+    switch (this) {
+      case OllieLook.auto:
+        return null;
+      case OllieLook.sitting:
+        return AppAssets.owlSitting;
+      case OllieLook.waving:
+        return AppAssets.owlWaving;
+      case OllieLook.celebrating:
+        return AppAssets.owlCelebrating;
+      case OllieLook.reading:
+        return AppAssets.owlReading;
+      case OllieLook.thinking:
+        return AppAssets.owlThinking;
+      case OllieLook.sleeping:
+        return AppAssets.owlSleeping;
+      case OllieLook.side:
+        return AppAssets.owlSide;
+    }
+  }
+
+  String get previewAssetPath => assetPath ?? AppAssets.owlSitting;
+
+  static OllieLook fromId(String? raw) {
+    for (final look in OllieLook.values) {
+      if (look.id == raw) return look;
+    }
+    return OllieLook.auto;
   }
 }
 
@@ -116,12 +218,20 @@ class ProService {
   ProService._();
 
   static const String _keyPrefix = 'pro_entitlement_';
+  static const String _chatCountKeyPrefix = 'ollie_chat_count_';
+  static const String _lookKeyPrefix = 'ollie_look_';
+  static const int freeDailyChatLimit = 10;
 
   /// Reactive notifier updated whenever the active user's entitlement changes.
   static final ValueNotifier<ProEntitlement?> entitlementNotifier =
       ValueNotifier<ProEntitlement?>(null);
 
+  /// Reactive notifier updated whenever the active user's Ollie look changes.
+  static final ValueNotifier<OllieLook> lookNotifier =
+      ValueNotifier<OllieLook>(OllieLook.auto);
+
   static String? _loadedScope;
+  static String? _lookScope;
 
   static String _effectiveUserId([String? userId]) {
     final resolved = userId ?? SupabaseService.instance.currentUser?.id;
@@ -164,7 +274,9 @@ class ProService {
   /// Clears in-memory state on sign-out or between test runs.
   static void invalidateCache() {
     _loadedScope = null;
+    _lookScope = null;
     entitlementNotifier.value = null;
+    lookNotifier.value = OllieLook.auto;
   }
 
   /// Returns true if the current cached entitlement matches the active user and is active.
@@ -275,5 +387,106 @@ class ProService {
     DateTime? now,
   }) {
     return loadEntitlement(userId: userId, now: now);
+  }
+
+  static String _formatLocalYyyyMmDd(DateTime dt) {
+    final local = dt.toLocal();
+    final y = local.year.toString().padLeft(4, '0');
+    final m = local.month.toString().padLeft(2, '0');
+    final d = local.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  /// Key storing free-tier Chat with Ollie question count per user per local day.
+  static String chatCountKeyFor(DateTime date, [String? userId]) =>
+      '$_chatCountKeyPrefix${_effectiveUserId(userId)}_${_formatLocalYyyyMmDd(date)}';
+
+  /// Returns how many questions [userId] has sent in Chat with Ollie on [now]'s local date.
+  static Future<int> getDailyChatCount({
+    String? userId,
+    DateTime? now,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = chatCountKeyFor(now ?? DateTime.now(), userId);
+    final count = prefs.getInt(key) ?? 0;
+    return count < 0 ? 0 : count;
+  }
+
+  /// Returns remaining free questions for [now]'s local calendar day (`0..10`).
+  static Future<int> remainingFreeChatQuestions({
+    String? userId,
+    DateTime? now,
+  }) async {
+    final used = await getDailyChatCount(userId: userId, now: now);
+    final left = freeDailyChatLimit - used;
+    return left.clamp(0, freeDailyChatLimit);
+  }
+
+  /// Increments the local daily chat count by 1 and returns the updated total.
+  static Future<int> incrementDailyChatCount({
+    String? userId,
+    DateTime? now,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = chatCountKeyFor(now ?? DateTime.now(), userId);
+    final next = (prefs.getInt(key) ?? 0) + 1;
+    await prefs.setInt(key, next);
+    return next;
+  }
+
+  /// Key storing selected Home banner Ollie look per user.
+  static String lookStorageKeyFor([String? userId]) =>
+      '$_lookKeyPrefix${_effectiveUserId(userId)}';
+
+  /// Returns cached look only if it belongs to the current user and Pro eligibility.
+  static OllieLook activeLookForCurrentUser([DateTime? now]) {
+    if (_lookScope != _effectiveUserId()) return OllieLook.auto;
+    final look = lookNotifier.value;
+    if (look.isProOnly && activeEntitlementForCurrentUser(now) == null) {
+      return OllieLook.auto;
+    }
+    return look;
+  }
+
+  /// Loads the persisted Ollie look for [userId].
+  ///
+  /// Fallback rule on lapsed Pro: preserves the stored look preference in
+  /// SharedPreferences while resolving to [OllieLook.auto] whenever Pro is not
+  /// active, so resubscribing restores the chosen Pro look automatically.
+  static Future<OllieLook> loadSelectedLook({
+    String? userId,
+    bool? isPro,
+    DateTime? now,
+  }) async {
+    final uid = _effectiveUserId(userId);
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('$_lookKeyPrefix$uid');
+    final stored = OllieLookDetails.fromId(raw);
+
+    final effectiveIsPro =
+        isPro ?? ((await loadEntitlement(userId: uid, now: now)) != null);
+    final resolved = (stored.isProOnly && !effectiveIsPro)
+        ? OllieLook.auto
+        : stored;
+
+    if (uid == _effectiveUserId()) {
+      _lookScope = uid;
+      lookNotifier.value = resolved;
+    }
+    return resolved;
+  }
+
+  /// Persists [look] for [userId] and notifies Home immediately.
+  static Future<void> setSelectedLook(
+    OllieLook look, {
+    String? userId,
+  }) async {
+    final uid = _effectiveUserId(userId);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('$_lookKeyPrefix$uid', look.id);
+    if (uid == _effectiveUserId()) {
+      _lookScope = uid;
+      lookNotifier.value = look;
+    }
   }
 }

@@ -19,9 +19,11 @@ import '../../widgets/topic_trend_line.dart';
 import '../../utils/logout_helper.dart';
 import 'settings_screen.dart';
 import '../pro/insights_screen.dart';
+import '../pro/ollie_looks_screen.dart';
 import '../pro/pro_manage_screen.dart';
 import '../pro/pro_paywall_screen.dart';
 import '../pro/pro_widgets.dart';
+import '../pro/streak_freeze_screen.dart';
 import '../quiz/quiz_screen.dart';
 import '../quiz/topics_quizzes_screen.dart';
 
@@ -58,9 +60,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _onProChanged() {
     if (!mounted) return;
+    final ent = ProService.activeEntitlementForCurrentUser();
     setState(() {
-      _proEntitlement = ProService.activeEntitlementForCurrentUser();
+      _proEntitlement = ent;
     });
+    _refreshStreakForCurrentPro(ent?.isActiveAt() ?? false);
+  }
+
+  List<DateTime> _extractQuizTimestamps(List<Map<String, dynamic>> scores) {
+    final quizTimestamps = <DateTime>[];
+    for (final s in scores) {
+      final raw = s['created_at'] ?? s['date'];
+      if (raw != null) {
+        try {
+          quizTimestamps.add(DateTime.parse(raw.toString()).toLocal());
+        } catch (_) {}
+      }
+    }
+    return quizTimestamps;
+  }
+
+  Future<void> _refreshStreakForCurrentPro(bool isPro) async {
+    final user = SupabaseService.instance.currentUser;
+    final streakData = await StreakService.computeStreakData(
+      completedQuizTimestamps: _extractQuizTimestamps(_quizScores),
+      isPro: isPro,
+      userId: user?.id,
+    );
+    if (mounted) {
+      setState(() {
+        _streakData = streakData;
+      });
+    }
   }
 
   @override
@@ -130,21 +161,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }).toList();
 
     // Compute real consecutive-day streak and daily goal progress (Task 5.4)
-    final quizTimestamps = <DateTime>[];
-    for (final s in scores) {
-      final raw = s['created_at'] ?? s['date'];
-      if (raw != null) {
-        try {
-          quizTimestamps.add(DateTime.parse(raw.toString()).toLocal());
-        } catch (_) {}
-      }
-    }
+    final quizTimestamps = _extractQuizTimestamps(scores);
+    final proEntitlement = await ProService.loadEntitlement(userId: user?.id);
+    final isPro = proEntitlement?.isActiveAt() ?? false;
 
     final streakData = await StreakService.computeStreakData(
       completedQuizTimestamps: quizTimestamps,
+      isPro: isPro,
+      userId: user?.id,
     );
     final totalXp = await XpService.getTotalXp(userId: user?.id);
-    final proEntitlement = await ProService.loadEntitlement(userId: user?.id);
 
     if (mounted) {
       setState(() {
@@ -526,7 +552,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final goal = _streakData?.dailyGoal ?? 1;
     final goalMet = todayDone >= goal;
     final freezes = _streakData?.freezesRemaining ?? 1;
+    final bonusAvailable = _streakData?.proBonusFreezeAvailable ?? false;
+    final isPro = _proEntitlement?.isActiveAt() ?? false;
     final canFreeze = _streakData?.canUseFreeze ?? false;
+
+    String freezeStatusCopy;
+    if (!isPro) {
+      freezeStatusCopy = freezes > 0
+          ? '$freezes freeze available this week'
+          : 'Streak freeze used this week (0 remaining)';
+    } else if (freezes > 0 && bonusAvailable) {
+      freezeStatusCopy =
+          '$freezes freeze available this week, plus your Pro bonus freeze';
+    } else if (freezes == 0 && bonusAvailable) {
+      freezeStatusCopy = 'Weekly freeze used — Pro bonus freeze available';
+    } else if (freezes == 0 && !bonusAvailable) {
+      freezeStatusCopy =
+          'Streak freezes used — weekly resets next week, Pro bonus next month';
+    } else {
+      freezeStatusCopy = '$freezes freeze available this week';
+    }
 
     return StudyCard(
       padding: const EdgeInsets.all(18),
@@ -638,15 +683,52 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      freezes > 0
-                          ? '$freezes freeze available this week'
-                          : 'Streak freeze used this week (0 remaining)',
+                      freezeStatusCopy,
                       key: const Key('streak_freeze_remaining_text'),
                       style: TextStyle(
                         fontSize: 12,
                         color: c.textSecondary,
                       ),
                     ),
+                    if (!isPro && freezes == 0) ...[
+                      const SizedBox(height: 2),
+                      Semantics(
+                        button: true,
+                        label: 'Pro adds one extra freeze a month.',
+                        excludeSemantics: true,
+                        child: InkWell(
+                          key: const Key('pro_freeze_upsell_caption'),
+                          borderRadius: BorderRadius.circular(AppRadii.chip),
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const ProPaywallScreen(),
+                              ),
+                            ).then((_) => _loadProfileAndScores());
+                          },
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minHeight: AppSizes.touchTargetIos,
+                            ),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'Pro adds one extra freeze a month.',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: c.textSecondary,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: c.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -666,7 +748,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     minimumSize: const Size(0, AppSizes.touchTargetIos),
                   ),
                   onPressed: () async {
-                    final success = await StreakService.spendStreakFreeze();
+                    final user = SupabaseService.instance.currentUser;
+                    final success = await StreakService.spendStreakFreeze(
+                      isPro: isPro,
+                      userId: user?.id,
+                    );
                     if (success && mounted) {
                       await _loadProfileAndScores();
                     }
@@ -1033,83 +1119,140 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ],
         const SizedBox(height: 12),
-        Semantics(
-          button: true,
-          label: 'Open Insights',
-          excludeSemantics: true,
-          child: Material(
-            color: c.surface,
-            borderRadius: BorderRadius.circular(AppRadii.card),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              key: const Key('profile_insights_card'),
-              onTap: () {
-                HapticFeedback.lightImpact();
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => const InsightsScreen(),
-                  ),
-                ).then((_) => _loadProfileAndScores());
-              },
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(AppRadii.card),
-                  border: Border.all(
-                    color: c.border,
-                    width: AppBorders.hairline,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+        _buildProfileFeatureCard(
+          context: context,
+          cardKey: const Key('profile_insights_card'),
+          semanticsLabel: 'Open Insights',
+          title: 'Insights',
+          subtitle: 'Mastery trends and predicted readiness',
+          showProPill: !isActive,
+          onTap: () {
+            HapticFeedback.lightImpact();
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const InsightsScreen(),
+              ),
+            ).then((_) => _loadProfileAndScores());
+          },
+        ),
+        const SizedBox(height: 12),
+        _buildProfileFeatureCard(
+          context: context,
+          cardKey: const Key('profile_streak_freeze_card'),
+          semanticsLabel: 'Open Streak freeze',
+          title: 'Streak freeze',
+          subtitle: 'Protect your streak on a missed day',
+          showProPill: false,
+          onTap: () {
+            HapticFeedback.lightImpact();
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const StreakFreezeScreen(),
+              ),
+            ).then((_) => _loadProfileAndScores());
+          },
+        ),
+        const SizedBox(height: 12),
+        _buildProfileFeatureCard(
+          context: context,
+          cardKey: const Key('profile_ollie_looks_card'),
+          semanticsLabel: 'Open Ollie looks',
+          title: 'Ollie looks',
+          subtitle: 'Choose how Ollie shows up',
+          showProPill: !isActive,
+          onTap: () {
+            HapticFeedback.lightImpact();
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const OllieLooksScreen(),
+              ),
+            ).then((_) => _loadProfileAndScores());
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildProfileFeatureCard({
+    required BuildContext context,
+    required Key cardKey,
+    required String semanticsLabel,
+    required String title,
+    required String subtitle,
+    required bool showProPill,
+    required VoidCallback onTap,
+  }) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
+      excludeSemantics: true,
+      child: Material(
+        color: c.surface,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: cardKey,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadii.card),
+              border: Border.all(
+                color: c.border,
+                width: AppBorders.hairline,
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Row(
-                            children: [
-                              Text(
-                                'Insights',
-                                style: TextStyle(
-                                  fontFamily: 'Inter',
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: c.textPrimary,
-                                ),
-                              ),
-                              if (!isActive) ...[
-                                const SizedBox(width: 8),
-                                const ProPillBadge(),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 4),
                           Text(
-                            'Mastery trends and predicted readiness',
+                            title,
                             style: TextStyle(
                               fontFamily: 'Inter',
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: c.textSecondary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: c.textPrimary,
                             ),
                           ),
+                          if (showProPill) ...[
+                            const SizedBox(width: 8),
+                            const ProPillBadge(),
+                          ],
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: c.textSecondary,
-                      size: 22,
-                    ),
-                  ],
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: c.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: c.textSecondary,
+                  size: 22,
+                ),
+              ],
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
