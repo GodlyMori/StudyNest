@@ -227,11 +227,13 @@ void main() {
     testWidgets(
         'Add Session with 60 min + Group Study computes start+60 end time and persists duration and type',
         (tester) async {
+      final futureDate =
+          StudySession.normalizeDate(DateTime.now().add(const Duration(days: 2)));
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.lightTheme,
           home: AddStudySessionScreen(
-            initialDate: DateTime(2026, 12, 10),
+            initialDate: futureDate,
           ),
         ),
       );
@@ -261,7 +263,7 @@ void main() {
       expect(saved.first.type, 'Group Study');
       // Default start time is 2:00 PM -> end time must be 3:00 PM (start + 60 min)
       expect(saved.first.time, '2:00 PM – 3:00 PM');
-      expect(saved.first.scheduledDate, DateTime(2026, 12, 10));
+      expect(saved.first.scheduledDate, futureDate);
     });
   });
 

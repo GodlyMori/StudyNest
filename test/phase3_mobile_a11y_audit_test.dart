@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:study_nest/constants/app_colors.dart';
 import 'package:study_nest/data/study_materials.dart';
 import 'package:study_nest/ml/question_attempt.dart';
@@ -209,33 +210,66 @@ void main() {
             greaterThanOrEqualTo(4.5),
           );
 
-          // Pair 3: SettingsScreen 'Log Out' text & border
-          await tester.pumpWidget(
-            MaterialApp(
-              key: UniqueKey(),
-              theme: theme,
-              home: const SettingsScreen(),
-            ),
+          // Pair 3 + residual Settings error SnackBar: SettingsScreen
+          SupabaseService.instance.mockCurrentUser = const User(
+            id: 'audit-user-1',
+            appMetadata: {},
+            userMetadata: {},
+            aud: 'authenticated',
+            createdAt: '2026-12-01T00:00:00Z',
           );
-          await tester.pumpAndSettle();
+          try {
+            await tester.pumpWidget(
+              MaterialApp(
+                key: UniqueKey(),
+                theme: theme,
+                home: const SettingsScreen(),
+              ),
+            );
+            await tester.pumpAndSettle();
 
-          final logOutBtnFinder = find.widgetWithText(OutlinedButton, 'Log Out');
-          await tester.scrollUntilVisible(logOutBtnFinder, 200);
-          await tester.ensureVisible(logOutBtnFinder);
-          final logOutBtn = tester.widget<OutlinedButton>(logOutBtnFinder);
-          final logOutText = tester.widget<Text>(find.text('Log Out'));
-          final logOutBg =
-              logOutBtn.style?.backgroundColor?.resolve({}) ?? palette.surface;
-          expect(
-            _contrastRatio(logOutText.style!.color!, logOutBg),
-            greaterThanOrEqualTo(4.5),
-          );
-          final logOutSide = logOutBtn.style?.side?.resolve({});
-          expect(logOutSide, isNotNull);
-          expect(
-            _contrastRatio(logOutSide!.color, palette.scaffoldBackground),
-            greaterThanOrEqualTo(3.0),
-          );
+            final hideSwitchFinder =
+                find.byKey(const Key('hide_from_search_switch'));
+            await tester.ensureVisible(hideSwitchFinder);
+            await tester.tap(hideSwitchFinder);
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 250));
+
+            final settingsErrSnack = tester.widget<SnackBar>(
+              find.byType(SnackBar),
+            );
+            final settingsErrText = tester.widget<Text>(
+              find.textContaining('Failed to update privacy setting:'),
+            );
+            expect(
+              _contrastRatio(
+                settingsErrText.style?.color ?? Colors.white,
+                settingsErrSnack.backgroundColor!,
+              ),
+              greaterThanOrEqualTo(4.5),
+            );
+
+            final logOutBtnFinder =
+                find.widgetWithText(OutlinedButton, 'Log Out');
+            await tester.scrollUntilVisible(logOutBtnFinder, 200);
+            await tester.ensureVisible(logOutBtnFinder);
+            final logOutBtn = tester.widget<OutlinedButton>(logOutBtnFinder);
+            final logOutText = tester.widget<Text>(find.text('Log Out'));
+            final logOutBg =
+                logOutBtn.style?.backgroundColor?.resolve({}) ?? palette.surface;
+            expect(
+              _contrastRatio(logOutText.style!.color!, logOutBg),
+              greaterThanOrEqualTo(4.5),
+            );
+            final logOutSide = logOutBtn.style?.side?.resolve({});
+            expect(logOutSide, isNotNull);
+            expect(
+              _contrastRatio(logOutSide!.color, palette.scaffoldBackground),
+              greaterThanOrEqualTo(3.0),
+            );
+          } finally {
+            SupabaseService.instance.mockCurrentUser = null;
+          }
 
           // Pair 4: EditProfileScreen validation error text
           SharedPreferences.setMockInitialValues({'user_display_name': 'Alex'});

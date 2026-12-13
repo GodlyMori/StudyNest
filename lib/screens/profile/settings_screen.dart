@@ -137,8 +137,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to update privacy setting: $e'),
-            backgroundColor: AppColors.error,
+            content: Text(
+              'Failed to update privacy setting: $e',
+              style: TextStyle(
+                color: context.isDark ? AppColors.navy : AppColors.textLight,
+              ),
+            ),
+            backgroundColor: context.isDark
+                ? context.errorTextColor
+                : AppColors.errorInkLight,
           ),
         );
       }
