@@ -84,7 +84,7 @@ class _ProPaywallScreenState extends State<ProPaywallScreen> {
               setState(() => _selectedPlan = plan);
             },
             child: Container(
-              constraints: const BoxConstraints(minHeight: 122),
+              constraints: const BoxConstraints(minHeight: 136),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AppRadii.card),
@@ -96,29 +96,28 @@ class _ProPaywallScreenState extends State<ProPaywallScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 4,
                     children: [
-                      Flexible(
-                        child: Text(
-                          title,
-                          style: TextStyle(
-                            fontFamily: 'Inter',
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: c.textPrimary,
-                          ),
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: c.textPrimary,
                         ),
                       ),
-                      if (badge != null) ...[
-                        const SizedBox(width: 6),
-                        ProPillBadge(label: badge),
-                      ],
+                      if (badge != null) ProPillBadge(label: badge),
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.end,
+                    spacing: 2,
+                    runSpacing: 2,
                     children: [
                       Text(
                         price,
@@ -129,8 +128,8 @@ class _ProPaywallScreenState extends State<ProPaywallScreen> {
                           color: c.textPrimary,
                         ),
                       ),
-                      const SizedBox(width: 2),
-                      Flexible(
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 3),
                         child: Text(
                           cadence,
                           style: TextStyle(
@@ -274,8 +273,8 @@ class _ProPaywallScreenState extends State<ProPaywallScreen> {
                               color: c.textPrimary,
                             ),
                           ),
-                          const Spacer(),
-                          Flexible(
+                          const SizedBox(width: 12),
+                          Expanded(
                             child: Text(
                               'Everything you need to learn',
                               textAlign: TextAlign.right,
@@ -328,8 +327,8 @@ class _ProPaywallScreenState extends State<ProPaywallScreen> {
                               color: AppColors.textLight,
                             ),
                           ),
-                          Spacer(),
-                          Flexible(
+                          SizedBox(width: 12),
+                          Expanded(
                             child: Text(
                               'For students who study daily',
                               textAlign: TextAlign.right,
@@ -357,31 +356,29 @@ class _ProPaywallScreenState extends State<ProPaywallScreen> {
                 const SizedBox(height: 18),
 
                 // Pricing selector row
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildPricingCard(
-                        context: context,
-                        plan: ProPlan.monthly,
-                        cardKey: const Key('pro_plan_monthly'),
-                        title: 'Monthly',
-                        price: '₱49',
-                        cadence: '/month',
-                      ),
-                      const SizedBox(width: 12),
-                      _buildPricingCard(
-                        context: context,
-                        plan: ProPlan.yearly,
-                        cardKey: const Key('pro_plan_yearly'),
-                        title: 'Yearly',
-                        price: '₱399',
-                        cadence: '/year',
-                        caption: 'About ₱33 a month',
-                        badge: 'Save 32%',
-                      ),
-                    ],
-                  ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildPricingCard(
+                      context: context,
+                      plan: ProPlan.monthly,
+                      cardKey: const Key('pro_plan_monthly'),
+                      title: 'Monthly',
+                      price: '₱49',
+                      cadence: '/month',
+                    ),
+                    const SizedBox(width: 12),
+                    _buildPricingCard(
+                      context: context,
+                      plan: ProPlan.yearly,
+                      cardKey: const Key('pro_plan_yearly'),
+                      title: 'Yearly',
+                      price: '₱399',
+                      cadence: '/year',
+                      caption: 'About ₱33 a month',
+                      badge: 'Save 32%',
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 18),
 
