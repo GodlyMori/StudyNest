@@ -532,7 +532,7 @@ class _QuizScreenState extends State<QuizScreen> {
               ),
               const SizedBox(width: 10),
               Text(
-                'Owl\'s Hint',
+                'Ollie\'s hint',
                 style: dialogContext.textStyles.titleLarge?.copyWith(
                   fontSize: 18,
                   color: c.textPrimary,
@@ -824,7 +824,7 @@ class _QuizScreenState extends State<QuizScreen> {
                     ),
                     Semantics(
                       button: true,
-                      label: 'Chat with Owl AI',
+                      label: 'Chat with Ollie',
                       excludeSemantics: true,
                       child: Material(
                         color: Colors.transparent,
@@ -1132,7 +1132,7 @@ class _QuizScreenState extends State<QuizScreen> {
                   height: AppSizes.buttonMinHeight,
                   child: Semantics(
                     button: true,
-                    label: 'Ask Owl for a Hint',
+                    label: 'Ask Ollie for a hint',
                     excludeSemantics: true,
                     child: OutlinedButton(
                       key: const Key('quiz_hint_button'),
@@ -1161,12 +1161,15 @@ class _QuizScreenState extends State<QuizScreen> {
                             size: 20,
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            'Ask Owl for a Hint',
-                            style: textStyles.labelLarge?.copyWith(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: _isAnswered ? c.textSecondary : c.textPrimary,
+                          Flexible(
+                            child: Text(
+                              'Ask Ollie for a hint',
+                              overflow: TextOverflow.ellipsis,
+                              style: textStyles.labelLarge?.copyWith(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: _isAnswered ? c.textSecondary : c.textPrimary,
+                              ),
                             ),
                           ),
                         ],

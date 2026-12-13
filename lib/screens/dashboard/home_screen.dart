@@ -564,7 +564,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               // Full-Bleed Tarsi-Inspired Centered Mascot + Dialogue Band (y=184, h=92)
               Semantics(
                 button: true,
-                label: 'Open Owl Chat',
+                label: 'Open chat with Ollie',
                 excludeSemantics: true,
                 child: Material(
                   color: c.bannerSurface,
@@ -670,7 +670,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                             Row(
                                               children: [
                                                 Text(
-                                                  'Owl',
+                                                  'Ollie',
                                                   style: textStyles.bodySmall?.copyWith(
                                                     fontWeight: FontWeight.bold,
                                                     color: c.textPrimary,

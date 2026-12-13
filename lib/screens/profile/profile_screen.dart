@@ -9,6 +9,7 @@ import '../../ml/topic_progress_analytics.dart';
 import '../../services/attempt_sync_service.dart';
 import '../../services/mastery_service.dart';
 import '../../services/network_service.dart';
+import '../../services/pro_service.dart';
 import '../../services/streak_service.dart';
 import '../../services/xp_service.dart';
 import '../../services/supabase_service.dart';
@@ -17,6 +18,10 @@ import '../../widgets/empty_state_view.dart';
 import '../../widgets/topic_trend_line.dart';
 import '../../utils/logout_helper.dart';
 import 'settings_screen.dart';
+import '../pro/insights_screen.dart';
+import '../pro/pro_manage_screen.dart';
+import '../pro/pro_paywall_screen.dart';
+import '../pro/pro_widgets.dart';
 import '../quiz/quiz_screen.dart';
 import '../quiz/topics_quizzes_screen.dart';
 
@@ -36,11 +41,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
   List<TopicProgressData> _topicProgressList = [];
   StreakData? _streakData;
   int _totalXp = 0;
+  ProEntitlement? _proEntitlement;
 
   @override
   void initState() {
     super.initState();
+    ProService.entitlementNotifier.addListener(_onProChanged);
     _loadProfileAndScores();
+  }
+
+  @override
+  void dispose() {
+    ProService.entitlementNotifier.removeListener(_onProChanged);
+    super.dispose();
+  }
+
+  void _onProChanged() {
+    if (!mounted) return;
+    setState(() {
+      _proEntitlement = ProService.activeEntitlementForCurrentUser();
+    });
   }
 
   @override
@@ -124,6 +144,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       completedQuizTimestamps: quizTimestamps,
     );
     final totalXp = await XpService.getTotalXp(userId: user?.id);
+    final proEntitlement = await ProService.loadEntitlement(userId: user?.id);
 
     if (mounted) {
       setState(() {
@@ -133,6 +154,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _topicProgressList = progressList;
         _streakData = streakData;
         _totalXp = totalXp;
+        _proEntitlement = proEntitlement;
       });
     }
   }
@@ -291,6 +313,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
 
                         const SizedBox(height: 20),
+
+                        _buildProEntrySection(context, c),
+
+                        const SizedBox(height: 16),
 
                         // Daily Goal & Streak Freeze Card (Task 5.4)
                         _buildDailyGoalAndStreakCard(),
@@ -868,6 +894,222 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildProEntrySection(BuildContext context, StudyNestColors c) {
+    final entitlement = _proEntitlement;
+    final isActive = entitlement?.isActiveAt() ?? false;
+
+    final String bannerCaption;
+    if (!isActive) {
+      bannerCaption =
+          'Insights, unlimited chat with Ollie, streak freeze, and more.';
+    } else if (entitlement!.cancelled) {
+      bannerCaption =
+          'Cancels on ${ProEntitlement.formatDate(entitlement.renewalDate)}';
+    } else {
+      bannerCaption =
+          'Pro is active — renews ${ProEntitlement.formatDate(entitlement.renewalDate)}';
+    }
+
+    final actionLabel = isActive ? 'Manage' : 'Upgrade';
+
+    void openProScreen() {
+      HapticFeedback.lightImpact();
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) =>
+              isActive ? const ProManageScreen() : const ProPaywallScreen(),
+        ),
+      ).then((_) => _loadProfileAndScores());
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          button: true,
+          label: isActive ? 'Manage StudyNest Pro' : 'Upgrade to StudyNest Pro',
+          excludeSemantics: true,
+          child: Material(
+            color: AppColors.navy,
+            borderRadius: BorderRadius.circular(AppRadii.card),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: const Key('profile_pro_banner'),
+              onTap: openProScreen,
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadii.card),
+                  border: Border.all(
+                    color: AppColors.borderDark,
+                    width: AppBorders.hairline,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: const [
+                              Flexible(
+                                child: Text(
+                                  'StudyNest Pro',
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textLight,
+                                  ),
+                                ),
+                              ),
+                              SizedBox(width: 8),
+                              ProPillBadge(),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            bannerCaption,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textLightMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      child: Center(
+                        child: Container(
+                          key: const Key('profile_pro_action_pill'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.amber,
+                            borderRadius: BorderRadius.circular(AppRadii.cta),
+                          ),
+                          child: Text(
+                            actionLabel,
+                            style: const TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.navy,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (!isActive) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Free plan — the learning loop is yours forever.',
+            style: TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: c.textSecondary,
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Semantics(
+          button: true,
+          label: 'Open Insights',
+          excludeSemantics: true,
+          child: Material(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(AppRadii.card),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              key: const Key('profile_insights_card'),
+              onTap: () {
+                HapticFeedback.lightImpact();
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const InsightsScreen(),
+                  ),
+                ).then((_) => _loadProfileAndScores());
+              },
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadii.card),
+                  border: Border.all(
+                    color: c.border,
+                    width: AppBorders.hairline,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                'Insights',
+                                style: TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.textPrimary,
+                                ),
+                              ),
+                              if (!isActive) ...[
+                                const SizedBox(width: 8),
+                                const ProPillBadge(),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Mastery trends and predicted readiness',
+                            style: TextStyle(
+                              fontFamily: 'Inter',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      color: c.textSecondary,
+                      size: 22,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

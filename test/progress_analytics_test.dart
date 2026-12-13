@@ -154,6 +154,8 @@ void main() {
       final derivativesCard = find.byKey(const Key('topic_card_Derivatives'));
       expect(derivativesCard, findsOneWidget);
 
+      await tester.ensureVisible(derivativesCard);
+      await tester.pumpAndSettle();
       await tester.tap(derivativesCard);
       await tester.pumpAndSettle();
 

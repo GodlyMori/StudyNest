@@ -276,7 +276,7 @@ void main() {
       await tester.pump();
 
       // Tap send button
-      final sendFinder = find.bySemanticsLabel('Send message to Owl');
+      final sendFinder = find.bySemanticsLabel('Send message to Ollie');
       await tester.tap(sendFinder);
       await tester.pump();
 

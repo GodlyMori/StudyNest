@@ -137,7 +137,7 @@ class _OwlChatScreenState extends State<OwlChatScreen> {
             ),
             const SizedBox(width: 12),
             const Text(
-              'Owl — Study Buddy',
+              'Chat with Ollie',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
@@ -249,7 +249,7 @@ class _OwlChatScreenState extends State<OwlChatScreen> {
                                   ),
                                   const SizedBox(width: 10),
                                   Text(
-                                    'Owl is thinking…',
+                                    'Ollie is thinking…',
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontStyle: FontStyle.italic,
@@ -276,7 +276,7 @@ class _OwlChatScreenState extends State<OwlChatScreen> {
                               padding: const EdgeInsets.only(bottom: 8.0),
                               child: Semantics(
                                 button: true,
-                                label: 'Ask Owl: $suggestion',
+                                label: 'Ask Ollie: $suggestion',
                                 excludeSemantics: true,
                                 child: Material(
                                   color: AppColors.cardDarkElevated,
@@ -340,12 +340,12 @@ class _OwlChatScreenState extends State<OwlChatScreen> {
                       Expanded(
                         child: Semantics(
                           textField: true,
-                          label: 'Ask Owl a question',
+                          label: 'Ask Ollie a question',
                           child: TextField(
                             controller: _controller,
                             style: TextStyle(fontSize: 15, color: c.textPrimary),
                             decoration: InputDecoration(
-                              hintText: 'Ask Owl anything…',
+                              hintText: 'Ask Ollie anything…',
                               hintStyle: TextStyle(
                                 fontSize: 14,
                                 color: c.textSecondary,
@@ -366,7 +366,7 @@ class _OwlChatScreenState extends State<OwlChatScreen> {
                       const SizedBox(width: 8),
                       Semantics(
                         button: true,
-                        label: 'Send message to Owl',
+                        label: 'Send message to Ollie',
                         excludeSemantics: true,
                         child: Material(
                           color: c.amber,

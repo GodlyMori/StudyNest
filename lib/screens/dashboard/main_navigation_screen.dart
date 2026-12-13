@@ -76,7 +76,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
       ),
       floatingActionButton: Semantics(
         button: true,
-        label: 'Chat with Owl AI',
+        label: 'Chat with Ollie',
         excludeSemantics: true,
         child: Material(
           color: Colors.transparent,
@@ -91,7 +91,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
               );
             },
             child: Tooltip(
-              message: 'Chat with Owl AI',
+              message: 'Chat with Ollie',
               child: SizedBox(
                 width: 60,
                 height: 60,

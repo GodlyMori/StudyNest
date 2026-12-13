@@ -299,12 +299,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final hintBtn = find.text('Ask Owl for a Hint');
+      final hintBtn = find.text('Ask Ollie for a hint');
       await tester.ensureVisible(hintBtn);
       await tester.tap(hintBtn);
       await tester.pumpAndSettle();
 
-      expect(find.text("Owl's Hint"), findsOneWidget);
+      expect(find.text("Ollie's hint"), findsOneWidget);
       expect(find.textContaining('Clue: You can rule out'), findsOneWidget);
       expect(find.textContaining(firstCalc.explanation), findsNothing);
     });

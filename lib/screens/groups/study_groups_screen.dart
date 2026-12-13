@@ -185,7 +185,7 @@ class _StudyGroupsScreenState extends State<StudyGroupsScreen> {
                             ),
                             Semantics(
                               button: true,
-                              label: 'Chat with Owl AI',
+                              label: 'Chat with Ollie',
                               excludeSemantics: true,
                               child: Material(
                                 color: Colors.transparent,

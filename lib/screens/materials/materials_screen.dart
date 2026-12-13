@@ -568,7 +568,7 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
                             ),
                             Semantics(
                               button: true,
-                              label: 'Chat with Owl AI',
+                              label: 'Chat with Ollie',
                               excludeSemantics: true,
                               child: Material(
                                 color: Colors.transparent,

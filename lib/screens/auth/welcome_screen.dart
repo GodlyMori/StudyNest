@@ -307,7 +307,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Owl, your study buddy',
+                'Ollie, your study buddy',
                 style: textTheme.bodySmall?.copyWith(
                   color: AppColors.textLightMuted,
                 ),

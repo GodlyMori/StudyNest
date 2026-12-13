@@ -204,12 +204,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap "Ask Owl for a Hint" on question 1 (calc_1)
-      await tester.ensureVisible(find.text('Ask Owl for a Hint'));
+      // Tap "Ask Ollie for a hint" on question 1 (calc_1)
+      await tester.ensureVisible(find.text('Ask Ollie for a hint'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Ask Owl for a Hint'));
+      await tester.tap(find.text('Ask Ollie for a hint'));
       await tester.pumpAndSettle();
-      expect(find.text("Owl's Hint"), findsOneWidget);
+      expect(find.text("Ollie's hint"), findsOneWidget);
 
       await tester.tap(find.text('Got it!'));
       await tester.pumpAndSettle();

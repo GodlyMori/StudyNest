@@ -490,7 +490,7 @@ void main() {
           .first;
       expect(tester.getSize(chipInkWell).height, greaterThanOrEqualTo(48.0));
 
-      final sendSemantics = find.bySemanticsLabel('Send message to Owl');
+      final sendSemantics = find.bySemanticsLabel('Send message to Ollie');
       expect(sendSemantics, findsOneWidget);
       expect(tester.getSize(sendSemantics).width, greaterThanOrEqualTo(48.0));
       expect(tester.getSize(sendSemantics).height, greaterThanOrEqualTo(48.0));

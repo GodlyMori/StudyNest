@@ -461,7 +461,7 @@ class _PlannerScreenState extends State<PlannerScreen> {
                                 const SizedBox(width: 4),
                                 Semantics(
                                   button: true,
-                                  label: 'Chat with Owl AI',
+                                  label: 'Chat with Ollie',
                                   excludeSemantics: true,
                                   child: Material(
                                     color: Colors.transparent,

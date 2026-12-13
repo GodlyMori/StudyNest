@@ -45,7 +45,7 @@ void main() {
       expect(find.bySemanticsLabel(RegExp(r'Browse Materials')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(r'View all recommendations')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(r'Take Calculus quiz')), findsOneWidget);
-      expect(find.bySemanticsLabel('Open Owl Chat'), findsOneWidget);
+      expect(find.bySemanticsLabel('Open chat with Ollie'), findsOneWidget);
       handle.dispose();
     });
 
@@ -59,8 +59,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.bySemanticsLabel(RegExp(r'Leave quiz')), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp(r'Chat with Owl AI')), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp(r'Ask Owl for a Hint')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'Chat with Ollie')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'Ask Ollie for a hint')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(r'Next question')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(r'Option A:')), findsOneWidget);
       handle.dispose();
@@ -126,7 +126,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.bySemanticsLabel(RegExp(r'Search study materials')), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp(r'Chat with Owl AI')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'Chat with Ollie')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(r'All category')), findsOneWidget);
       handle.dispose();
     });
@@ -177,7 +177,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.bySemanticsLabel(RegExp(r'Chat with Owl AI')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'Chat with Ollie')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(r'My Groups tab')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(r'Discover tab')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(r'Create Study Group')), findsOneWidget);
@@ -196,7 +196,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.bySemanticsLabel(RegExp(r'View scheduled reminders')), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp(r'Chat with Owl AI')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'Chat with Ollie')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(r'Add study session')), findsOneWidget);
       handle.dispose();
     });
@@ -244,11 +244,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.bySemanticsLabel(RegExp(r'Back')), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp(r'Ask Owl a question')), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp(r'Send message to Owl')), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp(r'Ask Owl: What should I study next')), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp(r"Ask Owl: What's due for review")), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp(r'Ask Owl: How am I doing')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'Ask Ollie a question')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'Send message to Ollie')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'Ask Ollie: What should I study next')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r"Ask Ollie: What's due for review")), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'Ask Ollie: How am I doing')), findsOneWidget);
       handle.dispose();
     });
   });

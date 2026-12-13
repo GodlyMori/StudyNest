@@ -203,7 +203,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
             _buildSwitchTile(
               title: 'Study Reminders',
-              subtitle: 'Daily check-in alerts from Owl',
+              subtitle: 'Daily check-in alerts from Ollie',
               value: _studyReminders,
               onChanged: _setStudyReminders,
             ),
