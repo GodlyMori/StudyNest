@@ -130,10 +130,17 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
           _savedLocation = location;
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Saved for offline reading'),
-            duration: Duration(seconds: 3),
-            backgroundColor: AppColors.success,
+          SnackBar(
+            content: Text(
+              'Saved for offline reading',
+              style: TextStyle(
+                color: context.isDark ? AppColors.navy : AppColors.textLight,
+              ),
+            ),
+            duration: const Duration(seconds: 3),
+            backgroundColor: context.isDark
+                ? context.emeraldTextColor
+                : AppColors.emeraldInkLight,
           ),
         );
       }
@@ -179,7 +186,7 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
             tooltip: _isDownloaded ? 'Remove from offline downloads' : 'Download for offline use',
             icon: Icon(
               _isDownloaded ? Icons.check_circle : Icons.download_outlined,
-              color: _isDownloaded ? AppColors.success : context.textColor,
+              color: _isDownloaded ? context.emeraldUiColor : context.textColor,
             ),
             onPressed: _toggleDownload,
           ),
@@ -225,8 +232,8 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: _isDownloaded
-                                      ? AppColors.success.withOpacity(0.12)
-                                      : AppColors.border.withOpacity(0.4),
+                                      ? context.emeraldTintColor
+                                      : context.surfaceMutedColor,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Row(
@@ -238,8 +245,8 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
                                           : Icons.menu_book_rounded,
                                       size: 14,
                                       color: _isDownloaded
-                                          ? AppColors.success
-                                          : AppColors.textSecondary,
+                                          ? context.emeraldUiColor
+                                          : context.textSecondaryColor,
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
@@ -248,8 +255,8 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
                                         color: _isDownloaded
-                                            ? AppColors.success
-                                            : AppColors.textSecondary,
+                                            ? context.emeraldTextColor
+                                            : context.textSecondaryColor,
                                       ),
                                     ),
                                   ],
@@ -360,18 +367,18 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
                           vertical: 12,
                         ),
                         decoration: BoxDecoration(
-                          color: AppColors.success.withOpacity(0.08),
+                          color: context.emeraldTintColor,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: AppColors.success.withOpacity(0.25),
+                            color: context.emeraldUiColor.withOpacity(0.35),
                           ),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.offline_pin,
-                              color: AppColors.success,
+                              color: context.emeraldUiColor,
                               size: 18,
                             ),
                             const SizedBox(width: 10),
@@ -379,11 +386,11 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
+                                  Text(
                                     'Loaded from local copy. Available without wifi.',
                                     style: TextStyle(
                                       fontSize: 13,
-                                      color: AppColors.textDark,
+                                      color: context.textColor,
                                       fontWeight: FontWeight.w500,
                                     ),
                                   ),
@@ -391,9 +398,9 @@ class _MaterialDetailScreenState extends State<MaterialDetailScreen> {
                                     const SizedBox(height: 4),
                                     Text(
                                       'Saved to $_savedLocation',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12,
-                                        color: AppColors.textSecondary,
+                                        color: context.textSecondaryColor,
                                         fontWeight: FontWeight.w400,
                                       ),
                                     ),

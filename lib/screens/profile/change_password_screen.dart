@@ -72,10 +72,17 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Password updated successfully!'),
-          backgroundColor: AppColors.success,
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(
+            'Password updated successfully!',
+            style: TextStyle(
+              color: context.isDark ? AppColors.navy : AppColors.textLight,
+            ),
+          ),
+          backgroundColor: context.isDark
+              ? context.emeraldTextColor
+              : AppColors.emeraldInkLight,
+          duration: const Duration(seconds: 2),
         ),
       );
       Navigator.pop(context);
@@ -166,19 +173,25 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: AppColors.errorLight,
+                    color: context.errorTintColor,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.error.withOpacity(0.3)),
+                    border: Border.all(
+                      color: context.errorTextColor.withOpacity(0.3),
+                    ),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.error_outline, color: AppColors.error, size: 20),
+                      Icon(
+                        Icons.error_outline,
+                        color: context.errorTextColor,
+                        size: 20,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           _errorMessage!,
-                          style: const TextStyle(
-                            color: AppColors.error,
+                          style: TextStyle(
+                            color: context.errorTextColor,
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
                           ),

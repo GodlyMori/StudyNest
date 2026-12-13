@@ -168,10 +168,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profile updated successfully!'),
-          backgroundColor: AppColors.success,
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(
+            'Profile updated successfully!',
+            style: TextStyle(
+              color: context.isDark ? AppColors.navy : AppColors.textLight,
+            ),
+          ),
+          backgroundColor: context.isDark
+              ? context.emeraldTextColor
+              : AppColors.emeraldInkLight,
+          duration: const Duration(seconds: 2),
         ),
       );
       if (Navigator.canPop(context)) {
@@ -223,10 +230,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.error_outline_rounded,
                             size: 48,
-                            color: AppColors.error,
+                            color: context.errorTextColor,
                           ),
                           const SizedBox(height: 16),
                           Text(
@@ -394,8 +401,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: 20),
                 Text(
                   _errorMessage!,
-                  style: const TextStyle(
-                    color: AppColors.error,
+                  style: TextStyle(
+                    color: context.errorTextColor,
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
                   ),

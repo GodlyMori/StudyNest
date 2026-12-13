@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:study_nest/constants/app_colors.dart';
+import 'package:study_nest/data/study_materials.dart';
 import 'package:study_nest/ml/question_attempt.dart';
 import 'package:study_nest/models/flashcard.dart';
+import 'package:study_nest/models/question_review_item.dart';
+import 'package:study_nest/models/quiz_question.dart';
 import 'package:study_nest/models/study_session.dart';
 import 'package:study_nest/screens/auth/forgot_password_screen.dart';
 import 'package:study_nest/screens/auth/login_screen.dart';
@@ -12,15 +15,21 @@ import 'package:study_nest/screens/auth/register_screen.dart';
 import 'package:study_nest/screens/auth/welcome_screen.dart';
 import 'package:study_nest/screens/groups/study_groups_screen.dart';
 import 'package:study_nest/screens/materials/flashcard_study_screen.dart';
+import 'package:study_nest/screens/materials/material_detail_screen.dart';
 import 'package:study_nest/screens/materials/materials_screen.dart';
 import 'package:study_nest/screens/owl_chat/owl_chat_screen.dart';
 import 'package:study_nest/screens/planner/planner_screen.dart';
+import 'package:study_nest/screens/profile/change_password_screen.dart';
+import 'package:study_nest/screens/profile/edit_profile_screen.dart';
 import 'package:study_nest/screens/profile/profile_screen.dart';
+import 'package:study_nest/screens/profile/settings_screen.dart';
 import 'package:study_nest/screens/quiz/custom_quiz_screen.dart';
 import 'package:study_nest/screens/quiz/quiz_results_screen.dart';
+import 'package:study_nest/screens/quiz/quiz_review_screen.dart';
 import 'package:study_nest/screens/quiz/quiz_screen.dart';
 import 'package:study_nest/screens/recommendations/recommendations_hub_screen.dart';
 import 'package:study_nest/services/mastery_service.dart';
+import 'package:study_nest/services/material_download_service.dart';
 import 'package:study_nest/services/owl_chat_service.dart';
 import 'package:study_nest/services/planner_service.dart';
 import 'package:study_nest/services/recommendation_engine.dart';
@@ -104,6 +113,268 @@ void main() {
       expect(_contrastRatio(dark.emeraldUi, dark.surface), greaterThanOrEqualTo(3.0));
       expect(_contrastRatio(dark.emeraldUi, dark.surfaceMuted), greaterThanOrEqualTo(3.0));
     });
+
+    testWidgets(
+      'Per-screen QuizReview, Settings, EditProfile, ChangePassword, Materials & MaterialDetail pairs satisfy WCAG 2.2 AA in light and dark themes',
+      (tester) async {
+        final sampleMaterial = StudyMaterialBank.defaultMaterials.first;
+
+        for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+          final isDark = theme.brightness == Brightness.dark;
+          final palette = isDark ? StudyNestColors.dark : StudyNestColors.light;
+
+          // Pairs 1 & 2: QuizReviewScreen 'Correct' metric (20px bold) + 'Correct Answer:' label
+          final reviewItems = [
+            const QuestionReviewItem(
+              question: QuizQuestion(
+                id: 'r1',
+                subject: 'Calculus',
+                topic: 'Derivatives',
+                questionText: 'd/dx(x^2)?',
+                options: ['2x', 'x', 'x^2', '2'],
+                correctOptionIndex: 0,
+                explanation: 'Power rule.',
+                difficulty: 1,
+              ),
+              selectedOptionIndex: 0,
+              isCorrect: true,
+              hintUsed: false,
+              timeTakenMs: 2500,
+            ),
+            const QuestionReviewItem(
+              question: QuizQuestion(
+                id: 'r2',
+                subject: 'Calculus',
+                topic: 'Integrals',
+                questionText: 'Integral of 2x?',
+                options: ['x', 'x^2', '2', '2x^2'],
+                correctOptionIndex: 1,
+                explanation: 'Antiderivative of 2x.',
+                difficulty: 1,
+              ),
+              selectedOptionIndex: 0,
+              isCorrect: false,
+              hintUsed: false,
+              timeTakenMs: 3200,
+            ),
+          ];
+
+          await tester.pumpWidget(
+            MaterialApp(
+              key: UniqueKey(),
+              theme: theme,
+              home: QuizReviewScreen(
+                subject: 'Calculus',
+                reviewItems: reviewItems,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final correctMetricColumn = find.ancestor(
+            of: find.text('Correct'),
+            matching: find.byType(Column),
+          );
+          final correctMetricText = tester.widget<Text>(
+            find
+                .descendant(
+                  of: correctMetricColumn,
+                  matching: find.text('1'),
+                )
+                .first,
+          );
+          expect(
+            _contrastRatio(correctMetricText.style!.color!, palette.surface),
+            greaterThanOrEqualTo(3.0),
+          );
+
+          final correctAnsFinder = find.text('Correct Answer: ');
+          await tester.scrollUntilVisible(correctAnsFinder, 200);
+          await tester.ensureVisible(correctAnsFinder);
+          final correctAnsText = tester.widget<Text>(correctAnsFinder);
+          final correctAnsBox = tester.widget<Container>(
+            find
+                .ancestor(
+                  of: correctAnsFinder,
+                  matching: find.byType(Container),
+                )
+                .first,
+          );
+          final correctAnsBg = Color.alphaBlend(
+            (correctAnsBox.decoration! as BoxDecoration).color!,
+            palette.surface,
+          );
+          expect(
+            _contrastRatio(correctAnsText.style!.color!, correctAnsBg),
+            greaterThanOrEqualTo(4.5),
+          );
+
+          // Pair 3: SettingsScreen 'Log Out' text & border
+          await tester.pumpWidget(
+            MaterialApp(
+              key: UniqueKey(),
+              theme: theme,
+              home: const SettingsScreen(),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final logOutBtnFinder = find.widgetWithText(OutlinedButton, 'Log Out');
+          await tester.scrollUntilVisible(logOutBtnFinder, 200);
+          await tester.ensureVisible(logOutBtnFinder);
+          final logOutBtn = tester.widget<OutlinedButton>(logOutBtnFinder);
+          final logOutText = tester.widget<Text>(find.text('Log Out'));
+          final logOutBg =
+              logOutBtn.style?.backgroundColor?.resolve({}) ?? palette.surface;
+          expect(
+            _contrastRatio(logOutText.style!.color!, logOutBg),
+            greaterThanOrEqualTo(4.5),
+          );
+          final logOutSide = logOutBtn.style?.side?.resolve({});
+          expect(logOutSide, isNotNull);
+          expect(
+            _contrastRatio(logOutSide!.color, palette.scaffoldBackground),
+            greaterThanOrEqualTo(3.0),
+          );
+
+          // Pair 4: EditProfileScreen validation error text
+          SharedPreferences.setMockInitialValues({'user_display_name': 'Alex'});
+          await tester.pumpWidget(
+            MaterialApp(
+              key: UniqueKey(),
+              theme: theme,
+              home: const EditProfileScreen(),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.enterText(find.byType(TextField).first, '');
+          final saveProfileFinder =
+              find.widgetWithText(ElevatedButton, 'Save Changes');
+          await tester.ensureVisible(saveProfileFinder);
+          await tester.tap(saveProfileFinder);
+          await tester.pumpAndSettle();
+
+          final editErrorText = tester.widget<Text>(
+            find.text('Display name cannot be empty.'),
+          );
+          expect(
+            _contrastRatio(
+              editErrorText.style!.color!,
+              palette.scaffoldBackground,
+            ),
+            greaterThanOrEqualTo(4.5),
+          );
+
+          // Pair 5: ChangePasswordScreen error text + error container
+          await tester.pumpWidget(
+            MaterialApp(
+              key: UniqueKey(),
+              theme: theme,
+              home: const ChangePasswordScreen(),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final pwdFields = find.byType(TextField);
+          await tester.enterText(pwdFields.at(0), 'oldpass1');
+          await tester.enterText(pwdFields.at(1), 'newpass1');
+          await tester.enterText(pwdFields.at(2), 'different1');
+          final updatePwdBtn =
+              find.widgetWithText(ElevatedButton, 'Update Password');
+          await tester.ensureVisible(updatePwdBtn);
+          await tester.tap(updatePwdBtn);
+          await tester.pumpAndSettle();
+
+          final pwdErrorFinder = find.text('New passwords do not match.');
+          final pwdErrorText = tester.widget<Text>(pwdErrorFinder);
+          final pwdErrorBox = tester.widget<Container>(
+            find
+                .ancestor(of: pwdErrorFinder, matching: find.byType(Container))
+                .first,
+          );
+          final pwdErrorBg = Color.alphaBlend(
+            (pwdErrorBox.decoration! as BoxDecoration).color!,
+            palette.scaffoldBackground,
+          );
+          expect(
+            _contrastRatio(pwdErrorText.style!.color!, pwdErrorBg),
+            greaterThanOrEqualTo(4.5),
+          );
+
+          // Pair 6: MaterialsScreen offline download SnackBar
+          SharedPreferences.setMockInitialValues({});
+          await tester.pumpWidget(
+            MaterialApp(
+              key: UniqueKey(),
+              theme: theme,
+              home: const MaterialsScreen(),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final downloadBtn = find.byIcon(Icons.download_outlined).first;
+          await tester.ensureVisible(downloadBtn);
+          await tester.tap(downloadBtn);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 250));
+
+          final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
+          final snackContent = tester.widget<Text>(
+            find.text('Saved for offline reading'),
+          );
+          final snackBg = snackBar.backgroundColor!;
+          final snackFg = snackContent.style?.color ?? Colors.white;
+          expect(_contrastRatio(snackFg, snackBg), greaterThanOrEqualTo(4.5));
+
+          // Pair 7: MaterialDetailScreen downloaded check icon + offline pin banner icon
+          await MaterialDownloadService.downloadMaterial(sampleMaterial);
+          await tester.pumpWidget(
+            MaterialApp(
+              key: UniqueKey(),
+              theme: theme,
+              home: MaterialDetailScreen(material: sampleMaterial),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final checkIcon = tester.widget<Icon>(
+            find.descendant(
+              of: find.widgetWithIcon(IconButton, Icons.check_circle),
+              matching: find.byIcon(Icons.check_circle),
+            ),
+          );
+          expect(
+            _contrastRatio(checkIcon.color!, palette.surface),
+            greaterThanOrEqualTo(3.0),
+          );
+
+          final pinFinder = find.byIcon(Icons.offline_pin);
+          await tester.ensureVisible(pinFinder);
+          final pinIcon = tester.widget<Icon>(pinFinder);
+          final pinBannerBox = tester.widget<Container>(
+            find
+                .ancestor(of: pinFinder, matching: find.byType(Container))
+                .first,
+          );
+          final pinBannerBg = Color.alphaBlend(
+            (pinBannerBox.decoration! as BoxDecoration).color!,
+            palette.scaffoldBackground,
+          );
+          expect(
+            _contrastRatio(pinIcon.color!, pinBannerBg),
+            greaterThanOrEqualTo(3.0),
+          );
+          final pinBannerText = tester.widget<Text>(
+            find.text('Loaded from local copy. Available without wifi.'),
+          );
+          expect(
+            _contrastRatio(pinBannerText.style!.color!, pinBannerBg),
+            greaterThanOrEqualTo(4.5),
+          );
+        }
+      },
+    );
   });
 
   group('Phase 3: Touch Targets >= 44pt/48dp & Typography >= 12sp', () {

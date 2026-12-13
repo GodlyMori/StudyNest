@@ -288,18 +288,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 excludeSemantics: true,
                 child: OutlinedButton(
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColors.error),
+                    side: BorderSide(color: context.errorTextColor),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(24),
                     ),
                   ),
                   onPressed: _handleLogout,
-                  child: const Text(
+                  child: Text(
                     'Log Out',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.error,
+                      color: context.errorTextColor,
                     ),
                   ),
                 ),

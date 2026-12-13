@@ -209,12 +209,14 @@ class QuizReviewScreen extends StatelessWidget {
                     _buildSummaryMetric(
                       label: 'Correct',
                       value: '$correctCount',
-                      color: AppColors.success,
+                      color: context.emeraldTextColor,
                     ),
                     _buildSummaryMetric(
                       label: 'Missed',
                       value: '$missedCount',
-                      color: missedCount > 0 ? AppColors.error : AppColors.textSecondary,
+                      color: missedCount > 0
+                          ? context.errorTextColor
+                          : context.textSecondaryColor,
                     ),
                   ],
                 ),
@@ -472,8 +474,8 @@ class QuizReviewScreen extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: isCorrect
-                  ? (context.isDark ? AppColors.success.withOpacity(0.2) : AppColors.successLight.withOpacity(0.5))
-                  : (context.isDark ? AppColors.error.withOpacity(0.2) : AppColors.errorLight.withOpacity(0.5)),
+                  ? context.emeraldTintColor
+                  : context.errorTintColor,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
@@ -508,18 +510,18 @@ class QuizReviewScreen extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: context.isDark ? AppColors.success.withOpacity(0.2) : AppColors.successLight.withOpacity(0.5),
+                color: context.emeraldTintColor,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  Text(
                     'Correct Answer: ',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.success,
+                      color: context.emeraldTextColor,
                     ),
                   ),
                   Expanded(

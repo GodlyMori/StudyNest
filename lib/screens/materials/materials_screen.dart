@@ -297,10 +297,17 @@ class _MaterialsScreenState extends State<MaterialsScreen> {
       await MaterialDownloadService.downloadMaterial(material);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Saved for offline reading'),
-            duration: Duration(seconds: 3),
-            backgroundColor: AppColors.success,
+          SnackBar(
+            content: Text(
+              'Saved for offline reading',
+              style: TextStyle(
+                color: context.isDark ? AppColors.navy : AppColors.textLight,
+              ),
+            ),
+            duration: const Duration(seconds: 3),
+            backgroundColor: context.isDark
+                ? context.emeraldTextColor
+                : AppColors.emeraldInkLight,
           ),
         );
       }
