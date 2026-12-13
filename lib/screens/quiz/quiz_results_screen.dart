@@ -150,7 +150,7 @@ class _QuizResultsScreenState extends State<QuizResultsScreen> {
             children: [
               Text(
                 widget.isDiagnostic
-                    ? 'Diagnostic complete — your starting level'
+                    ? 'Kickoff complete — your starting level'
                     : 'Your Results',
                 textAlign: TextAlign.center,
                 style: textStyles.titleLarge?.copyWith(

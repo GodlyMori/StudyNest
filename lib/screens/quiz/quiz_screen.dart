@@ -233,7 +233,7 @@ class _QuizScreenState extends State<QuizScreen> {
   final Map<String, TopicMastery> _sessionMasteries = {};
 
   String get _displaySubject {
-    if (widget.isDiagnostic) return 'Diagnostic';
+    if (widget.isDiagnostic) return 'Kickoff';
     final topic = widget.topic?.trim();
     if (topic != null && topic.isNotEmpty) {
       return '${widget.subject} — $topic';
@@ -633,7 +633,8 @@ class _QuizScreenState extends State<QuizScreen> {
     final score = total > 0 ? ((_correctCount / total) * 100).round() : 0;
     final grade = QuizScreen.calculateGrade(score);
 
-    final displaySubject = _displaySubject;
+    final displaySubject =
+        widget.isDiagnostic ? 'Diagnostic' : _displaySubject;
 
     // Partition topics mutually exclusively into Strengths vs Focus by majority correct
     final strongTopics = <String>[];

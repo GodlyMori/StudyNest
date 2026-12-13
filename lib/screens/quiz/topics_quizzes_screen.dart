@@ -195,7 +195,7 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
               // Diagnostic Assessment Banner
               Semantics(
                 button: true,
-                label: 'Start Diagnostic Quiz',
+                label: 'Start Kickoff',
                 excludeSemantics: true,
                 child: Material(
                   color: AppColors.navy,
@@ -232,7 +232,7 @@ class _TopicsQuizzesScreenState extends State<TopicsQuizzesScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Diagnostic Quiz',
+                                  'Kickoff',
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,

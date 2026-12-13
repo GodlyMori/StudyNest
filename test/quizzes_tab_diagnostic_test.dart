@@ -18,7 +18,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify diagnostic card banner exists
-    final diagnosticCard = find.text('Diagnostic Quiz');
+    final diagnosticCard = find.text('Kickoff');
     expect(diagnosticCard, findsOneWidget);
 
     // Tap diagnostic card to launch quiz

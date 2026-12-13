@@ -185,9 +185,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Header and back label must say Diagnostic, never Calculus Quiz
-        expect(find.text('Diagnostic Quiz'), findsOneWidget);
-        expect(find.text('Diagnostic'), findsOneWidget);
+        // Header and back label must say Kickoff, never Calculus Quiz
+        expect(find.text('Kickoff Quiz'), findsOneWidget);
+        expect(find.text('Kickoff'), findsOneWidget);
         expect(find.text('Calculus Quiz'), findsNothing);
 
         final firstSeedTexts = <String>{};

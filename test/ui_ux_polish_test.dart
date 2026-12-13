@@ -256,7 +256,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Diagnostic Quiz'), findsOneWidget);
+      expect(find.text('Kickoff Quiz'), findsOneWidget);
       expect(find.text('Calculus Quiz'), findsNothing);
 
       // Hint is initially enabled
@@ -277,7 +277,7 @@ void main() {
       expect(tester.widget<OutlinedButton>(hintFinder).onPressed, isNotNull);
 
       // Tapping back shows Leave Quiz confirmation dialog; Stay keeps quiz open
-      final leaveBtn = find.text('Diagnostic');
+      final leaveBtn = find.text('Kickoff');
       await tester.ensureVisible(leaveBtn);
       await tester.pumpAndSettle();
       await tester.tap(leaveBtn);

@@ -113,7 +113,7 @@ void main() {
 
       // Assert QuizResultsScreen is displayed with diagnostic framing
       expect(find.byType(QuizResultsScreen), findsOneWidget);
-      expect(find.text('Diagnostic complete — your starting level'), findsOneWidget);
+      expect(find.text('Kickoff complete — your starting level'), findsOneWidget);
       expect(find.text('Starting Level by Subject'), findsOneWidget);
     });
 
