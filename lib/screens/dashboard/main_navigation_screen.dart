@@ -79,15 +79,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
             ignoring: !isActive,
             child: ExcludeSemantics(
               excluding: !isActive,
-              child: TickerMode(
-                enabled: isActive,
-                child: AnimatedOpacity(
-                  key: ValueKey('main_tab_fade_$index'),
-                  opacity: isActive ? 1.0 : 0.0,
-                  duration: disableAnimations
-                      ? Duration.zero
-                      : const Duration(milliseconds: 200),
-                  curve: Curves.easeOutCubic,
+              child: AnimatedOpacity(
+                key: ValueKey('main_tab_fade_$index'),
+                opacity: isActive ? 1.0 : 0.0,
+                duration: disableAnimations
+                    ? Duration.zero
+                    : const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                child: TickerMode(
+                  enabled: isActive,
                   child: screens[index],
                 ),
               ),

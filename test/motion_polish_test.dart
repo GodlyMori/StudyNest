@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:study_nest/constants/app_colors.dart';
@@ -207,6 +208,56 @@ void main() {
         );
       },
     );
+
+    testWidgets('fades out Profile and other tabs to 0.0 rendered opacity when switching away',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const MainNavigationScreen(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      double renderedOpacity(int idx) => tester
+          .renderObject<RenderAnimatedOpacity>(
+            find.byKey(ValueKey('main_tab_fade_$idx')),
+          )
+          .opacity
+          .value;
+
+      // Select Profile (index 3) and settle.
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      expect(renderedOpacity(3), 1.0);
+      expect(renderedOpacity(0), 0.0);
+
+      // Switch to Home (index 0) and pump past the 200ms fade duration.
+      await tester.tap(find.text('Home'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(renderedOpacity(3), 0.0);
+      expect(renderedOpacity(0), 1.0);
+
+      // Reverse direction on another pair: Quizzes (1) -> Groups (2) -> Quizzes (1).
+      await tester.tap(find.text('Quizzes'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(renderedOpacity(0), 0.0);
+      expect(renderedOpacity(1), 1.0);
+
+      await tester.tap(find.text('Groups'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(renderedOpacity(1), 0.0);
+      expect(renderedOpacity(2), 1.0);
+
+      await tester.tap(find.text('Quizzes'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(renderedOpacity(2), 0.0);
+      expect(renderedOpacity(1), 1.0);
+    });
 
     testWidgets('uses Duration.zero for tab fade and nav item animations when disableAnimations is true',
         (tester) async {
