@@ -77,25 +77,19 @@ class _StudyGroupsScreenState extends State<StudyGroupsScreen> {
       final joined = await GroupService.joinGroup(group.id);
       await _loadData();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            joined
-                ? 'Joined "${group.name}"! Added to My Groups.'
-                : 'Already a member',
-          ),
-          backgroundColor: joined ? AppColors.success : AppColors.textSecondary,
-          duration: const Duration(seconds: 2),
-        ),
+      showStudySnackBar(
+        context,
+        joined ? 'Joined "${group.name}"! Added to My Groups.' : 'Already a member',
+        tone: joined ? StudySnackBarTone.success : StudySnackBarTone.neutral,
+        duration: const Duration(seconds: 2),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not join group: $e'),
-          backgroundColor: AppColors.error,
-          duration: const Duration(seconds: 3),
-        ),
+      showStudySnackBar(
+        context,
+        'Could not join group: $e',
+        tone: StudySnackBarTone.error,
+        duration: const Duration(seconds: 3),
       );
     }
   }

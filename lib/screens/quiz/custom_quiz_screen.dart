@@ -373,13 +373,13 @@ class _CustomQuizScreenState extends State<CustomQuizScreen> {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: isPoolEmpty
-                      ? (context.isDark ? AppColors.error.withOpacity(0.2) : AppColors.errorLight)
-                      : (isPoolShort ? (context.isDark ? AppColors.accent.withOpacity(0.2) : AppColors.accentLight) : context.surfaceMutedColor),
+                      ? context.errorTintColor
+                      : (isPoolShort ? context.amberTintColor : context.surfaceMutedColor),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: isPoolEmpty
-                        ? AppColors.error
-                        : (isPoolShort ? AppColors.accent : context.borderColor),
+                        ? context.errorTextColor
+                        : (isPoolShort ? context.amberAccentTextColor : context.borderColor),
                   ),
                 ),
                 child: Row(
@@ -390,8 +390,8 @@ class _CustomQuizScreenState extends State<CustomQuizScreen> {
                           : (isPoolShort ? Icons.info_outline : Icons.check_circle_outline),
                       size: 20,
                       color: isPoolEmpty
-                          ? AppColors.error
-                          : (isPoolShort ? AppColors.accent : AppColors.success),
+                          ? context.errorTextColor
+                          : (isPoolShort ? context.amberAccentTextColor : context.emeraldUiColor),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -406,8 +406,8 @@ class _CustomQuizScreenState extends State<CustomQuizScreen> {
                           height: 1.35,
                           fontWeight: FontWeight.w500,
                           color: isPoolEmpty
-                              ? AppColors.error
-                              : (isPoolShort ? (context.isDark ? Colors.white : AppColors.textDark) : context.textColor),
+                              ? context.errorTextColor
+                              : context.textColor,
                         ),
                       ),
                     ),

@@ -409,6 +409,47 @@ void main() {
         }
       },
     );
+
+    testWidgets(
+      'buildStudySnackBar meets WCAG AA contrast across all tones in light and dark themes and no raw AppColors.success/error remain in screens/widgets',
+      (tester) async {
+        for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+          for (final tone in StudySnackBarTone.values) {
+            late SnackBar bar;
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: theme,
+                home: Builder(
+                  builder: (context) {
+                    bar = buildStudySnackBar(context, 'Status', tone: tone);
+                    return const SizedBox.shrink();
+                  },
+                ),
+              ),
+            );
+            final text = bar.content as Text;
+            expect(
+              _contrastRatio(text.style!.color!, bar.backgroundColor!),
+              greaterThanOrEqualTo(4.5),
+            );
+          }
+        }
+
+        final rawStatusPattern = RegExp(r'\bAppColors\.(?:success|error)\b');
+        final offending = <String>[];
+        for (final dirPath in ['lib/screens', 'lib/widgets']) {
+          for (final entity in Directory(dirPath).listSync(recursive: true)) {
+            if (entity is File && entity.path.endsWith('.dart')) {
+              final text = entity.readAsStringSync();
+              if (rawStatusPattern.hasMatch(text)) {
+                offending.add(entity.path);
+              }
+            }
+          }
+        }
+        expect(offending, isEmpty);
+      },
+    );
   });
 
   group('Phase 3: Touch Targets >= 44pt/48dp & Typography >= 12sp', () {

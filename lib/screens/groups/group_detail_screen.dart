@@ -81,11 +81,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           memberCount: _group.memberCount + 1,
         );
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Joined ${_group.name}!'),
-          backgroundColor: AppColors.success,
-        ),
+      showStudySnackBar(
+        context,
+        'Joined ${_group.name}!',
+        tone: StudySnackBarTone.success,
       );
       // Per Figma frame 17: Join leads to Group Chat screen
       Navigator.push(
@@ -99,11 +98,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not join group: $e'),
-          backgroundColor: AppColors.error,
-        ),
+      showStudySnackBar(
+        context,
+        'Could not join group: $e',
+        tone: StudySnackBarTone.error,
       );
     }
   }
@@ -197,25 +195,21 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     try {
       await GroupService.leaveGroup(_group.id);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            preview.isLastMember
-                ? 'Left and deleted ${_group.name}.'
-                : 'You left ${_group.name}.',
-          ),
-          backgroundColor: AppColors.success,
-        ),
+      showStudySnackBar(
+        context,
+        preview.isLastMember
+            ? 'Left and deleted ${_group.name}.'
+            : 'You left ${_group.name}.',
+        tone: StudySnackBarTone.success,
       );
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLeaving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not leave group: $e'),
-          backgroundColor: AppColors.error,
-        ),
+      showStudySnackBar(
+        context,
+        'Could not leave group: $e',
+        tone: StudySnackBarTone.error,
       );
     }
   }
@@ -324,18 +318,21 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                       );
                       if (!mounted) return;
                       await _loadGroupData();
+                      if (!mounted) return;
                       messenger.showSnackBar(
-                        const SnackBar(
-                          content: Text('Challenge created! Share it with your group.'),
-                          backgroundColor: AppColors.success,
+                        buildStudySnackBar(
+                          this.context,
+                          'Challenge created! Share it with your group.',
+                          tone: StudySnackBarTone.success,
                         ),
                       );
                     } catch (e) {
                       if (!mounted) return;
                       messenger.showSnackBar(
-                        SnackBar(
-                          content: Text('Could not create challenge: $e'),
-                          backgroundColor: AppColors.error,
+                        buildStudySnackBar(
+                          this.context,
+                          'Could not create challenge: $e',
+                          tone: StudySnackBarTone.error,
                         ),
                       );
                     }
@@ -385,11 +382,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     );
     await _loadGroupData();
     if (attemptError != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not record challenge attempt: $attemptError'),
-          backgroundColor: AppColors.error,
-        ),
+      showStudySnackBar(
+        context,
+        'Could not record challenge attempt: $attemptError',
+        tone: StudySnackBarTone.error,
       );
     }
   }

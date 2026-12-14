@@ -144,9 +144,9 @@ class _NotificationsListScreenState extends State<NotificationsListScreen> {
                               ),
                               IconButton(
                                 tooltip: 'Cancel reminder',
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.cancel_outlined,
-                                  color: AppColors.error,
+                                  color: context.errorTextColor,
                                   size: 22,
                                 ),
                                 onPressed: () => _cancelReminder(id, title),

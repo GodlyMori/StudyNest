@@ -5,6 +5,7 @@ import '../../services/flashcard_service.dart';
 import '../../services/material_download_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/supabase_service.dart';
+import '../../widgets/study_components.dart';
 import '../auth/welcome_screen.dart';
 
 /// Delete Account screen matching Figma frame 45.
@@ -97,11 +98,10 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to delete account: $e'),
-            backgroundColor: AppColors.error,
-          ),
+        showStudySnackBar(
+          context,
+          'Failed to delete account: $e',
+          tone: StudySnackBarTone.error,
         );
       }
     }
@@ -138,14 +138,16 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                 width: 80,
                 height: 80,
                 decoration: BoxDecoration(
-                  color: AppColors.errorLight,
+                  color: context.errorTintColor,
                   shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.error.withOpacity(0.3)),
+                  border: Border.all(
+                    color: context.errorTextColor.withOpacity(0.3),
+                  ),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.delete_forever_rounded,
                   size: 42,
-                  color: AppColors.error,
+                  color: context.errorTextColor,
                 ),
               ),
               const SizedBox(height: 20),
@@ -204,8 +206,12 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                   label: 'Permanently Delete Account',
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.error,
-                      foregroundColor: Colors.white,
+                      backgroundColor: context.isDark
+                          ? context.errorTextColor
+                          : AppColors.errorInkLight,
+                      foregroundColor: context.isDark
+                          ? AppColors.navy
+                          : AppColors.textLight,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(24),
@@ -213,12 +219,14 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
                     ),
                     onPressed: _isLoading ? null : _handleDeleteAccount,
                     child: _isLoading
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 22,
                             height: 22,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: context.isDark
+                                  ? AppColors.navy
+                                  : AppColors.textLight,
                             ),
                           )
                         : const Text(
@@ -270,7 +278,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> {
   Widget _buildDeleteItem(IconData icon, String text) {
     return Row(
       children: [
-        Icon(icon, size: 20, color: AppColors.error),
+        Icon(icon, size: 20, color: context.errorTextColor),
         const SizedBox(width: 12),
         Expanded(
           child: Text(

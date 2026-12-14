@@ -47,14 +47,14 @@ class NoConnectionScreen extends StatelessWidget {
                   width: 96,
                   height: 96,
                   decoration: BoxDecoration(
-                    color: AppColors.errorLight,
+                    color: context.errorTintColor,
                     shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.error.withOpacity(0.3)),
+                    border: Border.all(color: context.errorTextColor.withOpacity(0.3)),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.wifi_off_rounded,
                     size: 48,
-                    color: AppColors.error,
+                    color: context.errorTextColor,
                   ),
                 ),
                 const SizedBox(height: 24),

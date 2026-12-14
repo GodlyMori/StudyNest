@@ -158,16 +158,14 @@ class _PlannerScreenState extends State<PlannerScreen> {
 
     await _loadSessions();
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            reminderEnabled
-                ? 'Scheduled $title for ${_days[_selectedDayIndex]}!'
-                : 'Scheduled $title — reminder off, $disabledReason',
-          ),
-          backgroundColor:
-              reminderEnabled ? AppColors.success : AppColors.textSecondary,
-        ),
+      showStudySnackBar(
+        context,
+        reminderEnabled
+            ? 'Scheduled $title for ${_days[_selectedDayIndex]}!'
+            : 'Scheduled $title — reminder off, $disabledReason',
+        tone: reminderEnabled
+            ? StudySnackBarTone.success
+            : StudySnackBarTone.neutral,
       );
     }
   }

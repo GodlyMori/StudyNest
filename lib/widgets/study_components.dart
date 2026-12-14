@@ -778,3 +778,52 @@ Future<bool> showStudyConfirmDialog(
   );
   return result == true;
 }
+
+enum StudySnackBarTone { neutral, success, error }
+
+/// Builds a WCAG-compliant SnackBar for light and dark themes.
+SnackBar buildStudySnackBar(
+  BuildContext context,
+  String message, {
+  StudySnackBarTone tone = StudySnackBarTone.neutral,
+  Duration duration = const Duration(seconds: 4),
+}) {
+  final isDark = context.isDark;
+  final Color backgroundColor;
+  final Color textColor;
+
+  switch (tone) {
+    case StudySnackBarTone.success:
+      backgroundColor =
+          isDark ? context.emeraldTextColor : AppColors.emeraldInkLight;
+      textColor = isDark ? AppColors.navy : AppColors.textLight;
+    case StudySnackBarTone.error:
+      backgroundColor =
+          isDark ? context.errorTextColor : AppColors.errorInkLight;
+      textColor = isDark ? AppColors.navy : AppColors.textLight;
+    case StudySnackBarTone.neutral:
+      backgroundColor = isDark ? AppColors.cardDarkElevated : AppColors.navy;
+      textColor = AppColors.textLight;
+  }
+
+  return SnackBar(
+    content: Text(
+      message,
+      style: TextStyle(color: textColor),
+    ),
+    backgroundColor: backgroundColor,
+    duration: duration,
+  );
+}
+
+/// Shows a WCAG-compliant SnackBar via [ScaffoldMessenger].
+void showStudySnackBar(
+  BuildContext context,
+  String message, {
+  StudySnackBarTone tone = StudySnackBarTone.neutral,
+  Duration duration = const Duration(seconds: 4),
+}) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    buildStudySnackBar(context, message, tone: tone, duration: duration),
+  );
+}

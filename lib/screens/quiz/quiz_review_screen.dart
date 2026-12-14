@@ -326,7 +326,7 @@ class QuizReviewScreen extends StatelessWidget {
     final isCorrect = item.isCorrect;
     final cardBorderColor = isCorrect
         ? context.borderColor
-        : AppColors.error.withOpacity(0.5);
+        : context.errorTextColor.withOpacity(0.5);
     final statusColor = isCorrect
         ? context.emeraldTextColor
         : context.errorTextColor;

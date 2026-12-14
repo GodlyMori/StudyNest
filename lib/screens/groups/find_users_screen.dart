@@ -5,6 +5,7 @@ import '../../models/study_group.dart';
 import '../../models/user_profile_summary.dart';
 import '../../services/group_service.dart';
 import '../../services/supabase_service.dart';
+import '../../widgets/study_components.dart';
 
 class FindUsersScreen extends StatefulWidget {
   final String? groupId;
@@ -140,11 +141,10 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
     final gName = _selectedGroupName?.trim() ?? '';
     if (gId.isEmpty) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Please select a study group before inviting users.'),
-            backgroundColor: AppColors.error,
-          ),
+        showStudySnackBar(
+          context,
+          'Please select a study group before inviting users.',
+          tone: StudySnackBarTone.error,
         );
       }
       return;
@@ -162,22 +162,20 @@ class _FindUsersScreenState extends State<FindUsersScreen> {
         setState(() {
           _invitedUserIds.add(user.id);
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Invited ${user.name} to $gName!'),
-            backgroundColor: AppColors.success,
-            duration: const Duration(seconds: 2),
-          ),
+        showStudySnackBar(
+          context,
+          'Invited ${user.name} to $gName!',
+          tone: StudySnackBarTone.success,
+          duration: const Duration(seconds: 2),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString()),
-            backgroundColor: AppColors.error,
-            duration: const Duration(seconds: 3),
-          ),
+        showStudySnackBar(
+          context,
+          e.toString(),
+          tone: StudySnackBarTone.error,
+          duration: const Duration(seconds: 3),
         );
       }
     }

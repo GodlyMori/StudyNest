@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../constants/app_colors.dart';
 import '../../data/quiz_questions.dart';
 import '../../services/group_service.dart';
+import '../../widgets/study_components.dart';
 import 'group_detail_screen.dart';
 
 class CreateGroupScreen extends StatefulWidget {
@@ -41,11 +42,10 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
   Future<void> _handleCreateGroup() async {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter a group name'),
-          backgroundColor: AppColors.error,
-        ),
+      showStudySnackBar(
+        context,
+        'Please enter a group name',
+        tone: StudySnackBarTone.error,
       );
       return;
     }
@@ -54,11 +54,10 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
         ? _customSubjectController.text.trim()
         : _selectedSubject;
     if (resolvedSubject.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter a custom subject'),
-          backgroundColor: AppColors.error,
-        ),
+      showStudySnackBar(
+        context,
+        'Please enter a custom subject',
+        tone: StudySnackBarTone.error,
       );
       return;
     }
@@ -73,11 +72,10 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Created "$name" successfully!'),
-            backgroundColor: AppColors.success,
-          ),
+        showStudySnackBar(
+          context,
+          'Created "$name" successfully!',
+          tone: StudySnackBarTone.success,
         );
 
         // Per Figma frame 16: Creating the group saves it and opens Group Detail screen
@@ -90,11 +88,10 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to create group: $e'),
-            backgroundColor: AppColors.error,
-          ),
+        showStudySnackBar(
+          context,
+          'Failed to create group: $e',
+          tone: StudySnackBarTone.error,
         );
       }
     } finally {

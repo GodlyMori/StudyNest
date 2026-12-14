@@ -4,6 +4,7 @@ import '../../constants/app_colors.dart';
 import '../../models/group_message.dart';
 import '../../services/group_service.dart';
 import '../../services/network_service.dart';
+import '../../widgets/study_components.dart';
 import '../common/no_connection_screen.dart';
 
 class GroupChatScreen extends StatefulWidget {
@@ -152,12 +153,11 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
       if (_messageController.text.isEmpty) {
         _messageController.text = text;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not send message: $e'),
-          backgroundColor: AppColors.error,
-          duration: const Duration(seconds: 3),
-        ),
+      showStudySnackBar(
+        context,
+        'Could not send message: $e',
+        tone: StudySnackBarTone.error,
+        duration: const Duration(seconds: 3),
       );
     }
   }

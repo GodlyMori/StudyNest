@@ -968,7 +968,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           ),
           child: Row(
             children: [
-              const Icon(Icons.check_circle_outline, color: AppColors.success, size: 20),
+              Icon(
+                Icons.check_circle_outline,
+                color: context.emeraldUiColor,
+                size: 20,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(

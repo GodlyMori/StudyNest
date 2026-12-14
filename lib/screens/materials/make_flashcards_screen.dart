@@ -4,6 +4,7 @@ import '../../models/flashcard.dart';
 import '../../models/study_material.dart';
 import '../../ml/flashcard_parser.dart';
 import '../../services/flashcard_service.dart';
+import '../../widgets/study_components.dart';
 
 class MakeFlashcardsScreen extends StatefulWidget {
   final StudyMaterial material;
@@ -88,11 +89,10 @@ class _MakeFlashcardsScreenState extends State<MakeFlashcardsScreen> {
     final validDrafts = _cards.where(_isDraftValid).toList();
 
     if (validDrafts.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please select at least one card with front and back text.'),
-          backgroundColor: AppColors.error,
-        ),
+      showStudySnackBar(
+        context,
+        'Please select at least one card with front and back text.',
+        tone: StudySnackBarTone.error,
       );
       return;
     }
@@ -122,11 +122,10 @@ class _MakeFlashcardsScreenState extends State<MakeFlashcardsScreen> {
 
     if (mounted) {
       setState(() => _isSaving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Saved ${newCards.length} flashcards!'),
-          backgroundColor: AppColors.success,
-        ),
+      showStudySnackBar(
+        context,
+        'Saved ${newCards.length} flashcards!',
+        tone: StudySnackBarTone.success,
       );
       Navigator.pop(context, true);
     }
@@ -228,8 +227,11 @@ class _MakeFlashcardsScreenState extends State<MakeFlashcardsScreen> {
                             ),
                             const Spacer(),
                             IconButton(
-                              icon: const Icon(Icons.delete_outline,
-                                  color: AppColors.error, size: 20),
+                              icon: Icon(
+                                Icons.delete_outline,
+                                color: context.errorTextColor,
+                                size: 20,
+                              ),
                               tooltip: 'Discard card',
                               onPressed: () => _removeCard(index),
                             ),

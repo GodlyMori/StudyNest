@@ -4,6 +4,7 @@ import '../../models/study_session.dart';
 import '../../services/notification_service.dart';
 import '../../services/planner_service.dart';
 import '../../widgets/notification_permission_dialog.dart';
+import '../../widgets/study_components.dart';
 
 class AddStudySessionScreen extends StatefulWidget {
   final String? initialDay;
@@ -318,11 +319,10 @@ class _AddStudySessionScreenState extends State<AddStudySessionScreen> {
   Future<void> _saveSession() async {
     final title = _titleController.text.trim();
     if (title.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter a session title'),
-          backgroundColor: AppColors.error,
-        ),
+      showStudySnackBar(
+        context,
+        'Please enter a session title',
+        tone: StudySnackBarTone.error,
       );
       return;
     }
@@ -386,15 +386,12 @@ class _AddStudySessionScreenState extends State<AddStudySessionScreen> {
     );
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _isEditing
-                ? 'Session updated!'
-                : 'Session scheduled for $dayName!',
-          ),
-          backgroundColor: AppColors.success,
-        ),
+      showStudySnackBar(
+        context,
+        _isEditing
+            ? 'Session updated!'
+            : 'Session scheduled for $dayName!',
+        tone: StudySnackBarTone.success,
       );
       Navigator.pop(context, true);
     }
@@ -725,7 +722,7 @@ class _AddStudySessionScreenState extends State<AddStudySessionScreen> {
                       ),
                     ),
                     value: _isDone,
-                    activeColor: AppColors.success,
+                    activeColor: context.emeraldUiColor,
                     onChanged: (val) {
                       setState(() => _isDone = val ?? false);
                     },
