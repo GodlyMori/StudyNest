@@ -59,6 +59,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
 
   @override
   Widget build(BuildContext context) {
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final List<Widget> screens = [
       HomeScreen(
         onNavigateTab: _onTabSelected,
@@ -70,9 +71,29 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
     ];
 
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: screens,
+      body: Stack(
+        fit: StackFit.expand,
+        children: List.generate(screens.length, (index) {
+          final isActive = _currentIndex == index;
+          return IgnorePointer(
+            ignoring: !isActive,
+            child: ExcludeSemantics(
+              excluding: !isActive,
+              child: TickerMode(
+                enabled: isActive,
+                child: AnimatedOpacity(
+                  key: ValueKey('main_tab_fade_$index'),
+                  opacity: isActive ? 1.0 : 0.0,
+                  duration: disableAnimations
+                      ? Duration.zero
+                      : const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  child: screens[index],
+                ),
+              ),
+            ),
+          );
+        }),
       ),
       floatingActionButton: Semantics(
         button: true,
@@ -119,10 +140,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildNavItem(0, 'Home', Icons.home_filled),
-              _buildNavItem(1, 'Quizzes', Icons.quiz_outlined),
-              _buildNavItem(2, 'Groups', Icons.groups_outlined),
-              _buildNavItem(3, 'Profile', Icons.person_outline),
+              _buildNavItem(0, 'Home', Icons.home_filled, disableAnimations),
+              _buildNavItem(1, 'Quizzes', Icons.quiz_outlined, disableAnimations),
+              _buildNavItem(2, 'Groups', Icons.groups_outlined, disableAnimations),
+              _buildNavItem(3, 'Profile', Icons.person_outline, disableAnimations),
             ],
           ),
         ),
@@ -130,10 +151,17 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
     );
   }
 
-  Widget _buildNavItem(int index, String label, IconData icon) {
+  Widget _buildNavItem(
+    int index,
+    String label,
+    IconData icon,
+    bool disableAnimations,
+  ) {
     final isSelected = _currentIndex == index;
     final activeFg = context.textColor;
     final inactiveFg = context.textSecondaryColor;
+    final animDuration =
+        disableAnimations ? Duration.zero : const Duration(milliseconds: 200);
 
     return Semantics(
       button: true,
@@ -152,8 +180,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 // Active indicator bar from Figma
-                Container(
-                  width: 20,
+                AnimatedContainer(
+                  duration: animDuration,
+                  curve: Curves.easeOutCubic,
+                  width: isSelected ? 24 : 16,
                   height: 4,
                   decoration: BoxDecoration(
                     color: isSelected
@@ -163,19 +193,32 @@ class _MainNavigationScreenState extends State<MainNavigationScreen>
                   ),
                 ),
                 const SizedBox(height: 6),
-                Icon(
-                  icon,
-                  size: 20,
-                  color: isSelected ? activeFg : inactiveFg,
+                AnimatedScale(
+                  scale: isSelected ? 1.08 : 1.0,
+                  duration: animDuration,
+                  curve: Curves.easeOutCubic,
+                  child: TweenAnimationBuilder<Color?>(
+                    tween: ColorTween(end: isSelected ? activeFg : inactiveFg),
+                    duration: animDuration,
+                    curve: Curves.easeOutCubic,
+                    builder: (_, color, __) => Icon(
+                      icon,
+                      size: 20,
+                      color: color,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 3),
-                Text(
-                  label,
+                AnimatedDefaultTextStyle(
+                  duration: animDuration,
+                  curve: Curves.easeOutCubic,
                   style: TextStyle(
+                    fontFamily: 'Inter',
                     fontSize: 12,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                     color: isSelected ? activeFg : inactiveFg,
                   ),
+                  child: Text(label),
                 ),
               ],
             ),

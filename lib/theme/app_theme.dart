@@ -82,6 +82,58 @@ class AppTextStyles {
   }
 }
 
+/// Minimalist route transition: incoming fade + 12px upward slide (240ms easeOutCubic)
+/// and outgoing fade-out (180ms easeInOut). Returns [child] directly when reduced motion
+/// is requested via [MediaQuery.disableAnimationsOf].
+class StudyPageTransitionsBuilder extends PageTransitionsBuilder {
+  const StudyPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return child;
+    }
+
+    // MaterialPageRoute defaults to 300ms: 0.80 = 240ms, 0.60 = 180ms.
+    final incomingCurve = CurvedAnimation(
+      parent: animation,
+      curve: const Interval(0.0, 0.80, curve: Curves.easeOutCubic),
+      reverseCurve: const Interval(0.0, 0.80, curve: Curves.easeInOut),
+    );
+    final outgoingCurve = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: const Interval(0.0, 0.60, curve: Curves.easeInOut),
+      reverseCurve: const Interval(0.0, 0.60, curve: Curves.easeInOut),
+    );
+
+    final viewportHeight = MediaQuery.sizeOf(context).height;
+    final dy = viewportHeight > 0 ? 12.0 / viewportHeight : 0.02;
+
+    final outgoingFade = Tween<double>(begin: 1.0, end: 0.0).animate(outgoingCurve);
+    final slideIn = Tween<Offset>(
+      begin: Offset(0, dy),
+      end: Offset.zero,
+    ).animate(incomingCurve);
+
+    return FadeTransition(
+      opacity: outgoingFade,
+      child: FadeTransition(
+        opacity: incomingCurve,
+        child: SlideTransition(
+          position: slideIn,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 class AppTheme {
   static ThemeData get lightTheme => _buildTheme(
         brightness: Brightness.light,
@@ -121,6 +173,9 @@ class AppTheme {
     required ColorScheme colorScheme,
   }) {
     final textTheme = AppTextStyles.buildTextTheme(palette);
+    final isDark = brightness == Brightness.dark;
+    final lightSurfaceOverlay = _overlayProperty(AppColors.navy, pressedOpacity: 0.06, hoverOpacity: 0.03);
+    final darkSurfaceOverlay = _overlayProperty(Colors.white, pressedOpacity: 0.08, hoverOpacity: 0.04);
 
     return ThemeData(
       useMaterial3: true,
@@ -130,6 +185,16 @@ class AppTheme {
       fontFamily: AppTextStyles.fontFamily,
       textTheme: textTheme,
       extensions: [palette],
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: StudyPageTransitionsBuilder(),
+          TargetPlatform.iOS: StudyPageTransitionsBuilder(),
+          TargetPlatform.macOS: StudyPageTransitionsBuilder(),
+          TargetPlatform.windows: StudyPageTransitionsBuilder(),
+          TargetPlatform.linux: StudyPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: StudyPageTransitionsBuilder(),
+        },
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -155,7 +220,7 @@ class AppTheme {
             horizontal: AppSpacing.lg,
             vertical: AppSpacing.md,
           ),
-        ),
+        ).copyWith(overlayColor: lightSurfaceOverlay),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
@@ -171,6 +236,8 @@ class AppTheme {
             horizontal: AppSpacing.lg,
             vertical: AppSpacing.md,
           ),
+        ).copyWith(
+          overlayColor: isDark ? darkSurfaceOverlay : lightSurfaceOverlay,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -183,6 +250,8 @@ class AppTheme {
           textStyle: AppTextStyles.label(palette.amberDark).copyWith(
             fontSize: 13,
           ),
+        ).copyWith(
+          overlayColor: isDark ? darkSurfaceOverlay : lightSurfaceOverlay,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -249,5 +318,22 @@ class AppTheme {
         ),
       ),
     );
+  }
+
+  static MaterialStateProperty<Color?> _overlayProperty(
+    Color base, {
+    required double pressedOpacity,
+    required double hoverOpacity,
+  }) {
+    return MaterialStateProperty.resolveWith<Color?>((states) {
+      if (states.contains(MaterialState.pressed)) {
+        return base.withOpacity(pressedOpacity);
+      }
+      if (states.contains(MaterialState.hovered) ||
+          states.contains(MaterialState.focused)) {
+        return base.withOpacity(hoverOpacity);
+      }
+      return null;
+    });
   }
 }
