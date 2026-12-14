@@ -1,8 +1,13 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../constants/app_colors.dart';
 import '../../data/quiz_questions.dart';
 import '../../models/quiz_question.dart';
+import '../../services/pdf_quiz_service.dart';
+import '../../services/pdf_text_extractor.dart';
+import '../../widgets/study_components.dart';
+import 'pdf_quiz_setup_screen.dart';
 import 'quiz_screen.dart';
 
 /// Custom Quiz Setup Screen (Task 5.2).
@@ -17,7 +22,17 @@ import 'quiz_screen.dart';
 /// it serves all available matching questions without repeats and displays
 /// a clean notice banner.
 class CustomQuizScreen extends StatefulWidget {
-  const CustomQuizScreen({super.key});
+  @visibleForTesting
+  final PdfFilePickerFn? pdfPicker;
+
+  @visibleForTesting
+  final PdfExtractionResult Function(Uint8List bytes)? pdfExtractor;
+
+  const CustomQuizScreen({
+    super.key,
+    this.pdfPicker,
+    this.pdfExtractor,
+  });
 
   @override
   State<CustomQuizScreen> createState() => _CustomQuizScreenState();
@@ -41,11 +56,55 @@ class _CustomQuizScreenState extends State<CustomQuizScreen> {
   int? _selectedDifficulty;
 
   int _selectedLength = 10;
+  List<SavedPdfQuiz> _savedPdfQuizzes = [];
 
   @override
   void initState() {
     super.initState();
     _resetTopicsForCurrentSubject();
+    _loadSavedPdfQuizzes();
+  }
+
+  Future<void> _loadSavedPdfQuizzes() async {
+    final loaded = await PdfQuizService.loadQuizzes();
+    if (!mounted) return;
+    setState(() {
+      _savedPdfQuizzes = loaded;
+    });
+  }
+
+  Future<void> _handleCreateFromPdf() async {
+    HapticFeedback.selectionClick();
+    final picker = widget.pdfPicker ?? PdfQuizService.pickPdfFromDevice;
+    final picked = await picker();
+    if (!mounted || picked == null) return;
+
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PdfQuizSetupScreen(
+          initialFile: picked,
+          onPickAnother: picker,
+          extractor: widget.pdfExtractor,
+        ),
+      ),
+    );
+    if (saved == true && mounted) {
+      await _loadSavedPdfQuizzes();
+    }
+  }
+
+  Future<void> _deleteSavedPdfQuiz(SavedPdfQuiz quiz) async {
+    final confirmed = await showStudyConfirmDialog(
+      context,
+      title: 'Delete PDF quiz?',
+      message: 'Remove "${quiz.title}" from this device?',
+      confirmLabel: 'Delete',
+      isDestructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    await PdfQuizService.deleteQuiz(quiz.id);
+    await _loadSavedPdfQuizzes();
   }
 
   void _resetTopicsForCurrentSubject() {
@@ -111,7 +170,7 @@ class _CustomQuizScreenState extends State<CustomQuizScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 4.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -119,28 +178,189 @@ class _CustomQuizScreenState extends State<CustomQuizScreen> {
               Text(
                 'Design Your Quiz',
                 style: TextStyle(
-                  fontSize: 22,
+                  fontSize: 20,
                   fontWeight: FontWeight.bold,
                   color: context.textColor,
                 ),
               ),
-              const SizedBox(height: 4),
-              const Text(
+              const SizedBox(height: 2),
+              Text(
                 'Target specific topics and difficulty with adaptive selection.',
                 style: TextStyle(
                   fontSize: 13,
-                  color: AppColors.textSecondary,
+                  color: context.textSecondaryColor,
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 8),
+
+              // Create quiz from PDF entry card
+              Semantics(
+                button: true,
+                label: 'Create quiz from PDF',
+                excludeSemantics: true,
+                child: Material(
+                  color: context.cardColor,
+                  borderRadius: BorderRadius.circular(AppRadii.card),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: const Key('custom_quiz_pdf_card'),
+                    onTap: _handleCreateFromPdf,
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(AppRadii.card),
+                        border: Border.all(
+                          color: context.borderColor,
+                          width: AppBorders.hairline,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Create quiz from PDF',
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: context.textColor,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Upload a lesson PDF and StudyNest builds fill-in-the-blank questions from it.',
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: context.textSecondaryColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: context.textSecondaryColor,
+                            size: 22,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+
+              if (_savedPdfQuizzes.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                _buildSectionTitle('Your PDF quizzes'),
+                const SizedBox(height: 8),
+                ..._savedPdfQuizzes.map((quiz) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Material(
+                      color: context.cardColor,
+                      borderRadius: BorderRadius.circular(AppRadii.card),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: Key('saved_pdf_quiz_${quiz.id}'),
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => QuizScreen(
+                                subject: 'Custom',
+                                topic: quiz.title,
+                                customPool: quiz.questions,
+                                targetQuestionCount: quiz.questions.length,
+                              ),
+                            ),
+                          );
+                        },
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(AppRadii.card),
+                            border: Border.all(
+                              color: context.borderColor,
+                              width: AppBorders.hairline,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      quiz.title,
+                                      style: TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                        color: context.textColor,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${quiz.questions.length} questions',
+                                      style: TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w500,
+                                        color: context.textSecondaryColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Semantics(
+                                button: true,
+                                label: 'Delete ${quiz.title}',
+                                excludeSemantics: true,
+                                child: IconButton(
+                                  key: Key('delete_pdf_quiz_${quiz.id}'),
+                                  tooltip: 'Delete quiz',
+                                  constraints: const BoxConstraints(
+                                    minWidth: AppSizes.touchTargetAndroid,
+                                    minHeight: AppSizes.touchTargetAndroid,
+                                  ),
+                                  icon: Icon(
+                                    Icons.delete_outline,
+                                    color: context.errorTextColor,
+                                    size: 20,
+                                  ),
+                                  onPressed: () => _deleteSavedPdfQuiz(quiz),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+
+              const SizedBox(height: 12),
 
               // 1. Subject Selector
               _buildSectionTitle('Subject'),
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               Wrap(
                 spacing: 8,
-                runSpacing: 8,
+                runSpacing: 6,
                 children: subjects.map((subj) {
                   final isSelected = subj == _selectedSubject;
                   return ChoiceChip(
@@ -162,7 +382,7 @@ class _CustomQuizScreenState extends State<CustomQuizScreen> {
                         color: isSelected ? (context.isDark ? AppColors.accent : AppColors.backgroundDark) : context.borderColor,
                       ),
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                     onSelected: (selected) {
                       if (selected && _selectedSubject != subj) {
                         setState(() {
@@ -175,7 +395,7 @@ class _CustomQuizScreenState extends State<CustomQuizScreen> {
                 }).toList(),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 8),
 
               // 2. Topics Selector
               Row(
@@ -222,10 +442,10 @@ class _CustomQuizScreenState extends State<CustomQuizScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               Wrap(
                 spacing: 8,
-                runSpacing: 8,
+                runSpacing: 6,
                 children: [
                   // All Topics chip
                   FilterChip(
@@ -249,7 +469,7 @@ class _CustomQuizScreenState extends State<CustomQuizScreen> {
                             : context.borderColor,
                       ),
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     onSelected: (selected) {
                       setState(() {
                         _isAllTopicsSelected = selected;
@@ -282,7 +502,7 @@ class _CustomQuizScreenState extends State<CustomQuizScreen> {
                           color: isSelected ? (context.isDark ? AppColors.accent : AppColors.primary) : context.borderColor,
                         ),
                       ),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       onSelected: (selected) {
                         setState(() {
                           if (_isAllTopicsSelected) {
@@ -305,11 +525,11 @@ class _CustomQuizScreenState extends State<CustomQuizScreen> {
                 ],
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 8),
 
               // 3. Difficulty Selector
               _buildSectionTitle('Difficulty'),
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               Wrap(
                 spacing: 8,
                 children: [
@@ -320,11 +540,11 @@ class _CustomQuizScreenState extends State<CustomQuizScreen> {
                 ],
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 8),
 
               // 4. Number of Questions
               _buildSectionTitle('Number of Questions'),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Row(
                 children: lengthPresets.map((length) {
                   final isSelected = _selectedLength == length;
@@ -512,7 +732,7 @@ class _CustomQuizScreenState extends State<CustomQuizScreen> {
           color: isSelected ? (context.isDark ? AppColors.accent : AppColors.backgroundDark) : context.borderColor,
         ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       onSelected: (selected) {
         if (selected) {
           setState(() {

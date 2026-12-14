@@ -18,6 +18,8 @@ dependencies:
   timezone: ^0.10.1
   sentry_flutter: ^8.14.2
   package_info_plus: ^8.0.2
+  file_picker: '>=8.0.0 <8.1.0'
+  archive: ^3.6.1
 
 dev_dependencies:
   flutter_test:
