@@ -51,6 +51,10 @@ class QuizScreen extends StatefulWidget {
   /// Optional pre-quiz mastery snapshot for testing or instant availability.
   final Map<String, TopicMastery>? initialMasteries;
 
+  /// Optional stopwatch override for deterministic question-timing tests.
+  @visibleForTesting
+  final Stopwatch? questionStopwatch;
+
   const QuizScreen({
     super.key,
     this.subject = 'Calculus',
@@ -62,6 +66,7 @@ class QuizScreen extends StatefulWidget {
     this.onQuizCompleted,
     this.isDiagnostic = false,
     this.initialMasteries,
+    this.questionStopwatch,
   });
 
   static String calculateGrade(int score) {
@@ -225,7 +230,8 @@ class _QuizScreenState extends State<QuizScreen> {
 
   // Per-question tracking for V2 question_attempts logging & SM-2 scheduling
   late final String _quizSessionId = 'quiz_${DateTime.now().millisecondsSinceEpoch}_${Random().nextInt(10000)}';
-  final Stopwatch _questionStopwatch = Stopwatch();
+  late final Stopwatch _questionStopwatch =
+      widget.questionStopwatch ?? Stopwatch();
   bool _hintUsedForCurrentQuestion = false;
   final Map<String, ({int correct, int total, int hints})> _topicSessionStats = {};
   final Map<String, String> _topicSubjects = {};

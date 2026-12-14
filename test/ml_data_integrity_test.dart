@@ -377,6 +377,8 @@ void main() {
         await MasteryService.tracker.storage
             .saveTopicMasteries(null, {key: preQuiz});
 
+        final deterministicStopwatch = _FixedStopwatch(450);
+
         await tester.pumpWidget(
           MaterialApp(
             theme: AppTheme.lightTheme,
@@ -386,12 +388,13 @@ void main() {
               customPool: [q],
               targetQuestionCount: 1,
               initialMasteries: {key: preQuiz},
+              questionStopwatch: deterministicStopwatch,
             ),
           ),
         );
         await tester.pumpAndSettle();
 
-        // Tap correct answer quickly (< 1200ms elapsed in test)
+        // Tap correct answer quickly (< 1200ms elapsed via injected stopwatch)
         await tester.tap(find.text('2x'));
         await tester.pumpAndSettle();
 
@@ -763,4 +766,46 @@ void main() {
       },
     );
   });
+}
+
+class _FixedStopwatch implements Stopwatch {
+  final int _elapsedMs;
+  bool _running = false;
+  bool _hasElapsed = false;
+
+  _FixedStopwatch(this._elapsedMs);
+
+  @override
+  Duration get elapsed => Duration(milliseconds: elapsedMilliseconds);
+
+  @override
+  int get elapsedMilliseconds => _hasElapsed ? _elapsedMs : 0;
+
+  @override
+  int get elapsedTicks => elapsedMilliseconds;
+
+  @override
+  int get elapsedMicroseconds => elapsedMilliseconds * 1000;
+
+  @override
+  int get frequency => 1000000;
+
+  @override
+  bool get isRunning => _running;
+
+  @override
+  void reset() {
+    _hasElapsed = false;
+  }
+
+  @override
+  void start() {
+    _running = true;
+    _hasElapsed = true;
+  }
+
+  @override
+  void stop() {
+    _running = false;
+  }
 }
