@@ -92,12 +92,12 @@ void main() {
         currentLevel: 1,
       );
       final greeting = OwlChatService.buildGreeting(userNoData);
-      expect(greeting, equals("Hi Alvin! Take the diagnostic quiz first and I'll know what to work on."));
+      expect(greeting, equals("Hi Alvin! Take Kickoff first and I'll know what to work on."));
     });
 
     test('Guest user with no data receives diagnostic quiz nudge', () {
       final greeting = OwlChatService.buildGreeting(guestNoData);
-      expect(greeting, equals("Hi! Take the diagnostic quiz first and I'll know what to work on."));
+      expect(greeting, equals("Hi! Take Kickoff first and I'll know what to work on."));
     });
   });
 
@@ -124,7 +124,7 @@ void main() {
 
     test('Guest or student with no data returns diagnostic nudge', () {
       final reply = OwlChatService.computeReply('what should I study', guestNoData, now: now);
-      expect(reply, equals("Take the diagnostic quiz first and I'll know what to work on."));
+      expect(reply, equals("Take Kickoff first and I'll know what to work on."));
     });
   });
 
@@ -161,7 +161,7 @@ void main() {
 
     test('Guest or student with no data returns diagnostic nudge', () {
       final reply = OwlChatService.computeReply("what's due", guestNoData, now: now);
-      expect(reply, equals("Take the diagnostic quiz first and I'll know what to work on."));
+      expect(reply, equals("Take Kickoff first and I'll know what to work on."));
     });
   });
 
@@ -187,7 +187,7 @@ void main() {
 
     test('Guest or student with no data returns diagnostic nudge', () {
       final reply = OwlChatService.computeReply('how am I doing', guestNoData, now: now);
-      expect(reply, equals("Take the diagnostic quiz first and I'll know what to work on."));
+      expect(reply, equals("Take Kickoff first and I'll know what to work on."));
     });
   });
 
@@ -213,7 +213,7 @@ void main() {
 
     test('Guest or student with no data returns diagnostic nudge', () {
       final reply = OwlChatService.computeReply('give me practice', guestNoData, now: now);
-      expect(reply, equals("Take the diagnostic quiz first and I'll know what to work on."));
+      expect(reply, equals("Take Kickoff first and I'll know what to work on."));
     });
   });
 

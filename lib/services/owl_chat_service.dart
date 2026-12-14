@@ -31,6 +31,9 @@ class OwlStudentData {
 class OwlChatService {
   OwlChatService._();
 
+  static const String _noDataKickoffNudge =
+      'Take Kickoff first and I\'ll know what to work on.';
+
   /// Loads real student progress and recommendations from on-device/remote state.
   static Future<OwlStudentData> loadStudentData({String? userId}) async {
     final effectiveUserId = userId ?? SupabaseService.instance.currentUser?.id;
@@ -73,7 +76,7 @@ class OwlChatService {
         : 'Hi!';
 
     if (!data.hasData) {
-      return '$prefix Take the diagnostic quiz first and I\'ll know what to work on.';
+      return '$prefix $_noDataKickoffNudge';
     }
 
     final weakest = data.recommendations.first;
@@ -99,7 +102,7 @@ class OwlChatService {
 
     if (isStudyIntent) {
       if (!data.hasData) {
-        return 'Take the diagnostic quiz first and I\'ll know what to work on.';
+        return _noDataKickoffNudge;
       }
       final topRec = data.recommendations.first;
       final reason = _formatReason(topRec);
@@ -113,7 +116,7 @@ class OwlChatService {
 
     if (isDueIntent) {
       if (!data.hasData) {
-        return 'Take the diagnostic quiz first and I\'ll know what to work on.';
+        return _noDataKickoffNudge;
       }
       if (data.dueTopics.isEmpty) {
         return 'No reviews due — you\'re all caught up.';
@@ -135,7 +138,7 @@ class OwlChatService {
 
     if (isProgressIntent) {
       if (!data.hasData) {
-        return 'Take the diagnostic quiz first and I\'ll know what to work on.';
+        return _noDataKickoffNudge;
       }
       final weakest = data.recommendations.first;
       final pct = weakest.mastery != null ? '${(weakest.mastery! * 100).round()}%' : 'N/A';
@@ -158,7 +161,7 @@ class OwlChatService {
 
     if (isPracticeIntent) {
       if (!data.hasData) {
-        return 'Take the diagnostic quiz first and I\'ll know what to work on.';
+        return _noDataKickoffNudge;
       }
       final weakest = data.recommendations.first;
       return 'Your weakest topic is ${weakest.subject} — ${weakest.topic} — open it from the For You cards on Home or the Hub and take a quiz.';
